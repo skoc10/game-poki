@@ -1,0 +1,244 @@
+import type { Scene } from "@babylonjs/core";
+import { aciFarki, kistir, yumusatma } from "../cekirdek/matematik";
+import { SU_SEVIYESI } from "../dunya/arazi";
+import type { Dunya } from "../dunya/dunya";
+import { hareketCozumle } from "../dunya/hareket";
+import { IzTakibi } from "../kurallar/izTakibi";
+import type { YarenTuru } from "../veri/yarenler";
+import { YarenModeli } from "./yarenModeli";
+
+/**
+ * - bekliyor: olduğu yerde durur (minderde ya da dünyada).
+ * - iniyor: minderden yere atlar.
+ * - takip: liderin izini sürer.
+ */
+export type YarenDurumu = "bekliyor" | "iniyor" | "takip";
+
+/** Yarenin peşinden gittiği kişi. */
+export interface Lider {
+  x: number;
+  z: number;
+}
+
+const KOSU_HIZI = 7.2;
+/** Takip ederken inilen en düşük hız (metre/saniye). */
+const EN_DUSUK_HIZ = 0.9;
+/** Yaren lidere bu kadar yaklaşınca en düşük hıza iner (metre). */
+const RAHAT_ARALIK = 1.2;
+/** Aradaki her fazladan metre için eklenen hız (1/saniye). */
+const ARALIK_KAZANCI = 3;
+/** Lider bundan uzaklaşırsa yaren yanına ışınlanır. */
+const ISINLANMA_MESAFESI = 32;
+/** İz bundan uzunsa yaren arayı kapatmak için koşar. */
+const KOSMA_IZ_UZUNLUGU = 6;
+const INIS_SURESI = 0.42;
+/** Minderden inerken atladığı uzaklık (metre). */
+const INIS_UZAKLIGI = 1.0;
+/** İndiği yer lidere bundan yakın olmamalı (metre). */
+const LIDERE_EN_AZ_UZAKLIK = 0.8;
+
+/** Dünyadaki bir yaren: modeli, durumu ve hareketi. */
+export class Yaren {
+  x: number;
+  z: number;
+  /** Baktığı yön (radyan); 0 iken +Z'ye bakar. */
+  yon: number;
+  /** O anki gerçek hızı (metre/saniye). */
+  hiz = 0;
+  durum: YarenDurumu = "bekliyor";
+
+  readonly model: YarenModeli;
+  private readonly iz = new IzTakibi();
+  private readonly beklemeYonu: number;
+  private hizX = 0;
+  private hizZ = 0;
+  private takilmaSuresi = 0;
+  private atlananNokta = 0;
+  private inis: { x0: number; z0: number; x1: number; z1: number; y0: number; sure: number } | null = null;
+
+  /**
+   * @param yukseklik Beklerken zeminden ne kadar yukarıda durduğu (minderin yüksekliği).
+   */
+  constructor(
+    sahne: Scene,
+    private readonly dunya: Dunya,
+    readonly tur: YarenTuru,
+    x: number,
+    z: number,
+    yon: number,
+    private yukseklik = 0,
+  ) {
+    this.x = x;
+    this.z = z;
+    this.yon = yon;
+    this.beklemeYonu = yon;
+    this.model = new YarenModeli(sahne, tur, dunya.golgeler);
+    this.model.kok.position.set(x, this.zemin() + yukseklik, z);
+    this.model.kok.rotation.y = yon;
+  }
+
+  /** Yaren bulunduğu yerden inip lideri izlemeye başlar. */
+  takibeBasla(lider: Lider): void {
+    if (this.durum !== "bekliyor") return;
+    // Minderin dışına, liderin yanına iner: önce sağını solunu dener ki
+    // liderin üstüne atlamasın.
+    const taban = Math.atan2(lider.x - this.x, lider.z - this.z);
+    let hedef: { x: number; z: number } | null = null;
+    for (const sapma of [0.9, -0.9, 1.7, -1.7, 0]) {
+      const aday = this.dunya.engeller.cozumle(
+        this.x + Math.sin(taban + sapma) * INIS_UZAKLIGI,
+        this.z + Math.cos(taban + sapma) * INIS_UZAKLIGI,
+        this.tur.gorunum.yaricap,
+      );
+      hedef ??= aday;
+      if (Math.hypot(aday.x - lider.x, aday.z - lider.z) >= LIDERE_EN_AZ_UZAKLIK) {
+        hedef = aday;
+        break;
+      }
+    }
+    if (!hedef) return;
+    this.inis = { x0: this.x, z0: this.z, x1: hedef.x, z1: hedef.z, y0: this.yukseklik, sure: 0 };
+    this.durum = "iniyor";
+    this.iz.sifirla();
+  }
+
+  /** Yareni bir kare ilerletir. */
+  guncelle(dt: number, lider: Lider): void {
+    if (dt <= 0) return;
+
+    if (this.durum === "takip") this.takipEt(dt, lider);
+    else if (this.durum === "iniyor") this.minderdenIn(dt, lider);
+    else this.bekle(dt, lider);
+
+    const kok = this.model.kok;
+    kok.position.x = this.x;
+    kok.position.z = this.z;
+    const hedefY = this.zemin() + this.yukseklik;
+    kok.position.y += (hedefY - kok.position.y) * (this.durum === "iniyor" ? 1 : yumusatma(22, dt));
+    kok.rotation.y = this.yon;
+    this.model.canlandir(dt, this.hiz);
+  }
+
+  private zemin(): number {
+    return Math.max(this.dunya.arazi.yukseklik(this.x, this.z), SU_SEVIYESI - 0.3);
+  }
+
+  /** Lidere doğru olan yön açısı. */
+  private lidereYon(lider: Lider): number {
+    return Math.atan2(lider.x - this.x, lider.z - this.z);
+  }
+
+  private bekle(dt: number, lider: Lider): void {
+    this.hiz = 0;
+    const uzaklik = Math.hypot(lider.x - this.x, lider.z - this.z);
+    // Yaklaşana önce başını, iyice yaklaşınca gövdesini çevirir.
+    const hedefYon = uzaklik < 3.5 ? this.lidereYon(lider) : this.beklemeYonu;
+    this.yon += aciFarki(hedefYon, this.yon) * yumusatma(3, dt);
+    this.model.basBakisi = uzaklik < 6.5 ? aciFarki(this.lidereYon(lider), this.yon) : 0;
+  }
+
+  private minderdenIn(dt: number, lider: Lider): void {
+    const inis = this.inis;
+    if (!inis) {
+      this.durum = "takip";
+      return;
+    }
+    inis.sure += dt;
+    const t = Math.min(1, inis.sure / INIS_SURESI);
+    this.x = inis.x0 + (inis.x1 - inis.x0) * t;
+    this.z = inis.z0 + (inis.z1 - inis.z0) * t;
+    // Yay çizerek iner: yükseklik sıfıra düşerken ortada küçük bir sıçrama.
+    this.yukseklik = inis.y0 * (1 - t) + Math.sin(t * Math.PI) * 0.28;
+    this.hiz = Math.hypot(inis.x1 - inis.x0, inis.z1 - inis.z0) / INIS_SURESI;
+    this.yon += aciFarki(this.lidereYon(lider), this.yon) * yumusatma(12, dt);
+    this.model.basBakisi = 0;
+    if (t >= 1) {
+      this.yukseklik = 0;
+      this.inis = null;
+      this.durum = "takip";
+    }
+  }
+
+  private takipEt(dt: number, lider: Lider): void {
+    this.iz.liderKonumu(lider.x, lider.z);
+
+    if (Math.hypot(lider.x - this.x, lider.z - this.z) > ISINLANMA_MESAFESI) {
+      this.liderinYaninaIsinlan(lider);
+      return;
+    }
+    const lidereUzaklik = Math.hypot(lider.x - this.x, lider.z - this.z);
+    const gorusAcik = !this.dunya.engeller.parcaKesiyorMu(this.x, this.z, lider.x, lider.z);
+    const hedef = this.iz.hedef(this.x, this.z, gorusAcik);
+    let yonX = 0;
+    let yonZ = 0;
+    let hedefHiz = 0;
+    if (hedef) {
+      const dx = hedef.x - this.x;
+      const dz = hedef.z - this.z;
+      const uzaklik = Math.hypot(dx, dz) || 1;
+      yonX = dx / uzaklik;
+      yonZ = dz / uzaklik;
+      // Ara açıldıkça hızlanır, lidere yaklaştıkça yavaşlar; böylece liderin
+      // temposuna kendiliğinden uyar. İz çok uzadıysa koşarak yetişir.
+      hedefHiz =
+        this.iz.uzunluk > KOSMA_IZ_UZUNLUGU
+          ? KOSU_HIZI
+          : kistir((lidereUzaklik - RAHAT_ARALIK) * ARALIK_KAZANCI, EN_DUSUK_HIZ, KOSU_HIZI);
+    }
+
+    const ivme = yumusatma(hedef ? 10 : 14, dt);
+    this.hizX += (yonX * hedefHiz - this.hizX) * ivme;
+    this.hizZ += (yonZ * hedefHiz - this.hizZ) * ivme;
+
+    const varilan = hareketCozumle(
+      this.dunya.arazi,
+      this.dunya.engeller,
+      this.x,
+      this.z,
+      this.x + this.hizX * dt,
+      this.z + this.hizZ * dt,
+      this.tur.gorunum.yaricap,
+    );
+    this.hiz = Math.hypot(varilan.x - this.x, varilan.z - this.z) / dt;
+    this.x = varilan.x;
+    this.z = varilan.z;
+
+    // Bir engele takılıp kaldıysa izdeki sıradaki noktaya geçer; olmuyorsa ışınlanır.
+    if (hedef && this.hiz < hedefHiz * 0.25) {
+      this.takilmaSuresi += dt;
+      if (this.takilmaSuresi > 0.7) {
+        this.takilmaSuresi = 0;
+        this.atlananNokta++;
+        if (this.atlananNokta > 6) this.liderinYaninaIsinlan(lider);
+        else this.iz.noktaAtla();
+      }
+    } else {
+      this.takilmaSuresi = 0;
+      if (this.hiz > 1) this.atlananNokta = 0;
+    }
+
+    if (this.hiz > 0.3) {
+      this.yon += aciFarki(Math.atan2(this.hizX, this.hizZ), this.yon) * yumusatma(12, dt);
+      this.model.basBakisi = 0;
+    } else if (!hedef) {
+      // Dururken liderine bakar.
+      this.model.basBakisi = aciFarki(this.lidereYon(lider), this.yon);
+      if (Math.abs(this.model.basBakisi) > 1) {
+        this.yon += aciFarki(this.lidereYon(lider), this.yon) * yumusatma(4, dt);
+      }
+    }
+  }
+
+  private liderinYaninaIsinlan(lider: Lider): void {
+    const yer = this.dunya.engeller.cozumle(lider.x + 1.2, lider.z, this.tur.gorunum.yaricap);
+    this.x = yer.x;
+    this.z = yer.z;
+    this.hizX = 0;
+    this.hizZ = 0;
+    this.hiz = 0;
+    this.takilmaSuresi = 0;
+    this.atlananNokta = 0;
+    this.iz.sifirla();
+    this.model.kok.position.y = this.zemin();
+  }
+}
