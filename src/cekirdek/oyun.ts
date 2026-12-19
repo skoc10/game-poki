@@ -1,4 +1,4 @@
-import { Engine, Scene } from "@babylonjs/core";
+import { DefaultRenderingPipeline, Engine, Scene } from "@babylonjs/core";
 import type { Arayuz } from "../arayuz/arayuz";
 import { Dunya } from "../dunya/dunya";
 import type { ModelKutuphanesi } from "../dunya/modelKutuphanesi";
@@ -11,6 +11,8 @@ import { Girdi } from "./girdi";
 import { Macera } from "./macera";
 import { aciFarki, yumusatma } from "./matematik";
 import { OYUN_MESAFESI, TakipKamerasi } from "./kamera";
+import { ses } from "./ses";
+import { akis } from "./zamanAkisi";
 
 /** Bir karede işlenecek en uzun süre; sekme arkada kalınca dev adımlar atılmasın. */
 const AZAMI_KARE_SURESI = 0.05;
@@ -26,6 +28,9 @@ const ACILIS_KAYMASI = 2.6;
 const TANISMA_KAMERA_MESAFESI = 2.9;
 const TANISMA_ACISI = 1.0;
 const TANISMA_KAYMASI = 0.55;
+
+/** Parçacık sistemlerinin olağan ilerleme hızı (Babylon'un varsayılanı). */
+const PARCACIK_HIZI = 0.01;
 
 const GOREV_YOLDAS_SEC = "Üç yarenle tanış, birini yoldaşın olarak seç";
 const GOREV_YOLA_CIK = "Kapıdan çık, yoldaşınla Çayırova'yı keşfet";
@@ -60,6 +65,7 @@ export class Oyun {
     this.sahne = new Scene(this.motor);
     this.kamera = new TakipKamerasi(this.sahne);
     this.dunya = new Dunya(this.sahne, modeller);
+    this.goruntuCilasi();
     this.egitmen = new Egitmen(this.sahne, this.dunya);
     this.girdi = new Girdi(tuval);
     this.macera = new Macera(this.sahne, this.dunya, arayuz, this.girdi, this.egitmen, this.kamera);
@@ -77,8 +83,31 @@ export class Oyun {
     this.kamera.mesafeAyarla(ACILIS_MESAFESI);
 
     window.addEventListener("resize", () => this.motor.resize());
+    // Tarayıcı sesi ancak bir girdiden sonra açar; sekmeye dönüşte de yeniden uyandırılır.
+    for (const olay of ["keydown", "pointerdown"]) window.addEventListener(olay, () => this.oynaniyor && ses.hazirla());
     document.addEventListener("pointerlockchange", () => this.ipucuGuncelle());
     this.motor.runRenderLoop(() => this.kare());
+  }
+
+  /**
+   * Çizimin üstüne binen son işlemler: ışıyan yüzeylerin (güçler, kor, kristal)
+   * çevresine yayılan ışıma, kenar yumuşatma, biraz karşıtlık ve köşelerde kararma.
+   */
+  private goruntuCilasi(): void {
+    const cila = new DefaultRenderingPipeline("cila", true, this.sahne, [this.kamera.kamera]);
+    cila.fxaaEnabled = true;
+    cila.bloomEnabled = true;
+    cila.bloomThreshold = 0.95;
+    cila.bloomWeight = 0.5;
+    cila.bloomKernel = 56;
+    cila.bloomScale = 0.5;
+    const islem = cila.imageProcessing;
+    islem.contrast = 1.14;
+    islem.exposure = 1.04;
+    islem.vignetteEnabled = true;
+    islem.vignetteWeight = 1.3;
+    islem.vignetteStretch = 0.4;
+    islem.vignetteColor.set(0.02, 0.05, 0.08, 0);
   }
 
   /** Oyuncunun yanında yürüyen yaren; seçilmediyse ya da dinleniyorsa null. */
@@ -94,6 +123,7 @@ export class Oyun {
   /** Açılış ekranı kapanınca kontrolü oyuncuya verir. */
   basla(): void {
     this.oynaniyor = true;
+    ses.hazirla();
     this.kamera.mesafeAyarla(OYUN_MESAFESI);
     this.kamera.egim = 0.42;
     this.girdi.etkin = true;
@@ -108,8 +138,14 @@ export class Oyun {
   }
 
   private kare(): void {
-    const dt = Math.min(this.motor.getDeltaTime() / 1000, AZAMI_KARE_SURESI);
+    // Kamera ve girdi gerçek zamanda, oyunun geri kalanı ağır çekime uyan zamanda ilerler.
+    const gercekDt = Math.min(this.motor.getDeltaTime() / 1000, AZAMI_KARE_SURESI);
+    akis.guncelle(gercekDt);
+    const dt = gercekDt * akis.olcek;
     this.zaman += dt;
+    ses.hizAyarla(akis.olcek);
+    // Parçacıklar da aynı hızda akar.
+    for (const parcaciklar of this.sahne.particleSystems) parcaciklar.updateSpeed = PARCACIK_HIZI * akis.olcek;
 
     const fare = this.girdi.fareDeltasiAl();
     const teker = this.girdi.tekerAl();
@@ -152,20 +188,20 @@ export class Oyun {
       this.kamera.sapma += aciFarki(hedefSapma, this.kamera.sapma) * yumusatma(5, dt);
       const ileri = this.kamera.ileri();
       this.kamera.guncelle(
-        dt,
+        gercekDt,
         yaren.x + ileri.z * TANISMA_KAYMASI,
         yaren.model.kok.position.y - 1.05,
         yaren.z - ileri.x * TANISMA_KAYMASI,
         this.dunya.arazi,
       );
     } else if (this.oynaniyor) {
-      this.kamera.guncelle(dt, konum.x, konum.y, konum.z, this.dunya.arazi);
+      this.kamera.guncelle(gercekDt, konum.x, konum.y, konum.z, this.dunya.arazi);
     } else {
       // Açılışta kamera odanın ortasına bakar; oda, soldaki kartın sağında
       // kalsın diye bakış noktası sola kaydırılır.
       const ileri = this.kamera.ileri();
       this.kamera.guncelle(
-        dt,
+        gercekDt,
         ODA.x - ileri.z * ACILIS_KAYMASI,
         this.dunya.ustaOcagi.zemin - 0.9,
         ODA.z + 0.6 + ileri.x * ACILIS_KAYMASI,

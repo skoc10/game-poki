@@ -1,4 +1,4 @@
-import { Color3, StandardMaterial, type Scene } from "@babylonjs/core";
+import { Color3, FresnelParameters, StandardMaterial, type Scene } from "@babylonjs/core";
 
 const onbellek = new WeakMap<Scene, Map<string, StandardMaterial>>();
 
@@ -35,4 +35,20 @@ export function isiyanRenk(sahne: Scene, ad: string, r: number, g: number, b: nu
     malzeme.emissiveColor = new Color3(r, g, b);
     malzeme.disableLighting = true;
   });
+}
+
+/**
+ * Malzemeye kenar ışığı ekler: yüzey bakışa yan durdukça hafifçe aydınlanır.
+ * Böylece karakterlerin kenar çizgisi belirginleşir, arka plandan ayrılırlar.
+ */
+export function kenarIsigi(malzeme: StandardMaterial, siddet = 0.2): StandardMaterial {
+  if (malzeme.disableLighting || malzeme.emissiveFresnelParameters) return malzeme;
+  const kenar = new FresnelParameters();
+  kenar.leftColor = new Color3(siddet, siddet * 0.97, siddet * 0.88);
+  kenar.rightColor = Color3.Black();
+  kenar.bias = 0.12;
+  kenar.power = 2.6;
+  malzeme.emissiveColor = Color3.White();
+  malzeme.emissiveFresnelParameters = kenar;
+  return malzeme;
 }

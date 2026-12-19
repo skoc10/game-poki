@@ -7,7 +7,7 @@ import {
   type ShadowGenerator,
 } from "@babylonjs/core";
 import { birlestir, boya } from "../cekirdek/ag";
-import { duzRenk, isiyanRenk } from "../cekirdek/malzeme";
+import { duzRenk, isiyanRenk, kenarIsigi } from "../cekirdek/malzeme";
 import { kistir, yumusatma } from "../cekirdek/matematik";
 import type { EklemAdi, Parca, YarenGorunumu, YarenTuru } from "../veri/yarenler";
 
@@ -68,7 +68,7 @@ function sablonAl(sahne: Scene, tur: YarenTuru): Sablon[] {
     if (!bulunan) throw new Error(`${tur.ad} görünümünde "${ad}" adlı renk yok`);
     return bulunan;
   };
-  const govdeMalzemesi = duzRenk(sahne, "yarenMalzemesi", 1, 1, 1);
+  const govdeMalzemesi = kenarIsigi(duzRenk(sahne, "yarenMalzemesi", 1, 1, 1), 0.24);
   const sablon: Sablon[] = [];
   const ekle = (eklem: EklemAdi, ag: Mesh): void => {
     ag.isVisible = false;
@@ -83,6 +83,18 @@ function sablonAl(sahne: Scene, tur: YarenTuru): Sablon[] {
     const boyali = parcalar
       .filter((parca) => !parca.isiyan)
       .map((parca, i) => boya(parcaAgi(sahne, `${ad}${i}`, parca), renk(parca.renk)));
+    // Koyu gözlerin üst köşesine küçük bir ışık konur; bakışa canlılık verir.
+    parcalar
+      .filter((parca) => !parca.isiyan && parca.renk === "goz" && parca.sekil === "kure" && parca.konum[0] !== 0)
+      .forEach((goz, i) => {
+        const isik: Parca = {
+          sekil: "kure",
+          boyut: [goz.boyut[0] * 0.38, goz.boyut[1] * 0.34, goz.boyut[2] * 0.6],
+          konum: [goz.konum[0] + goz.boyut[0] * 0.12, goz.konum[1] + goz.boyut[1] * 0.2, goz.konum[2] + goz.boyut[2] * 0.42],
+          renk: goz.renk,
+        };
+        boyali.push(boya(parcaAgi(sahne, `${ad}GozIsigi${i}`, isik), [1, 1, 1]));
+      });
     if (boyali.length > 0) {
       const ag = birlestir(`yaren-${tur.kimlik}-${ad}-ag`, boyali, govdeMalzemesi);
       ag.receiveShadows = true;
@@ -125,6 +137,11 @@ export class YarenModeli {
   private hamle = 0;
   /** Süren sarsılmadan kalan süre (saniye). */
   private sarsinti = 0;
+  /** Son darbenin şiddeti: 1 temel vuruş, 2 ve üstü güçlü darbe. */
+  private sarsintiSiddeti = 1;
+  /** Süren güç toplamadan kalan ve toplamanın bütün süresi (saniye). */
+  private toplama = 0;
+  private toplamaSuresi = 1;
 
   private readonly eklemler: Partial<Record<EklemAdi, TransformNode>> = {};
   private readonly aglar: AbstractMesh[] = [];
@@ -183,9 +200,24 @@ export class YarenModeli {
     this.hamle = HAMLE_SURESI;
   }
 
-  /** Darbe alınca kısa bir sarsılma oynatır. */
-  sarsil(): void {
+  /**
+   * Darbe alınca kısa bir sarsılma oynatır.
+   * @param siddet 1 temel vuruş; büyüdükçe yaren daha çok ezilir ve geriye yatar.
+   */
+  sarsil(siddet = 1): void {
     this.sarsinti = SARSINTI_SURESI;
+    this.sarsintiSiddeti = siddet;
+  }
+
+  /** İmza gücünden önce güç toplar: verilen süre boyunca çömelip gerilir, titrer. */
+  gucTopla(sure: number): void {
+    this.toplama = sure;
+    this.toplamaSuresi = sure;
+  }
+
+  /** Süren güç toplamayı keser. */
+  toplamayiKes(): void {
+    this.toplama = 0;
   }
 
   /** Yareni yan yatırır (bayılma) ya da ayağa kaldırır. */
@@ -209,6 +241,9 @@ export class YarenModeli {
     this.yatma += (this.yatmaHedefi - this.yatma) * yumusatma(7, dt);
     this.hamle = Math.max(0, this.hamle - dt);
     this.sarsinti = Math.max(0, this.sarsinti - dt);
+    this.toplama = Math.max(0, this.toplama - dt);
+    // Güç toplarken gerilme 0'dan 1'e çıkar.
+    const gerilme = this.toplama > 0 ? 1 - this.toplama / this.toplamaSuresi : 0;
     const hareketli = hiz > 0.15 && this.yatma < 0.5;
 
     if (hareketli) {
@@ -234,10 +269,16 @@ export class YarenModeli {
       govde.rotation.z = this.yatma * 1.45;
       // Vuruş hamlesi: ileri atılıp geri çekilir.
       const atilma = Math.sin((1 - this.hamle / HAMLE_SURESI) * Math.PI) * (this.hamle > 0 ? 1 : 0);
-      govde.position.z = g.eklemler.govde[2] + atilma * g.yaricap * 1.1;
-      govde.rotation.x = (hareketli ? Math.sin(this.faz * 2) * 0.03 : 0) + atilma * 0.22;
-      // Darbe alınca basılıp açılır.
-      const ezilme = Math.sin((this.sarsinti / SARSINTI_SURESI) * Math.PI) * 0.16;
+      // Darbe alınca basılıp açılır, başı geriye savrulur.
+      const darbe = Math.sin((this.sarsinti / SARSINTI_SURESI) * Math.PI);
+      const siddet = Math.min(2.2, this.sarsintiSiddeti);
+      // Güç toplarken geriye çekilip çömelir, gittikçe artan bir titremeyle gerilir.
+      const titreme = gerilme > 0 ? Math.sin(this.zaman * 70) * 0.012 * gerilme : 0;
+      govde.position.x = g.eklemler.govde[0] + titreme;
+      govde.position.y -= gerilme * g.eklemler.govde[1] * 0.16 * (1 - this.yatma);
+      govde.position.z = g.eklemler.govde[2] + atilma * g.yaricap * 1.25 - gerilme * g.yaricap * 0.45 - darbe * g.yaricap * 0.18 * siddet;
+      govde.rotation.x = (hareketli ? Math.sin(this.faz * 2) * 0.03 : 0) + atilma * 0.26 - gerilme * 0.2 - darbe * 0.16 * siddet;
+      const ezilme = darbe * 0.14 * Math.min(1.6, siddet) + gerilme * 0.1 - atilma * 0.06;
       govde.scaling.set(1 + ezilme, 1 - ezilme, 1 + ezilme);
     }
     if (bas) {

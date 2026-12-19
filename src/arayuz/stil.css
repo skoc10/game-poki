@@ -505,6 +505,75 @@ button.ikincil kbd {
   background: #f0688a;
 }
 
+/* Güçlü darbelerde ekranı bir an kaplayan ışık. */
+.parlama {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.parlama.beyaz {
+  background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.25) 70%);
+}
+
+.parlama.kirmizi {
+  background: radial-gradient(circle at 50% 50%, rgb(255 60 40 / 0), rgb(200 30 20 / 0.6) 100%);
+}
+
+.parlama.oynuyor {
+  animation: parlama 0.38s ease-out;
+}
+
+@keyframes parlama {
+  from {
+    opacity: 0.42;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* Belirleyici anlarda inen sinema şeritleri. */
+.seritler {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.seritler::before,
+.seritler::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #05070c;
+  transition: transform 0.28s ease-out;
+}
+
+.seritler::before {
+  top: 0;
+  transform: translateY(-100%);
+}
+
+.seritler::after {
+  bottom: 0;
+  transform: translateY(100%);
+}
+
+.seritler.acik::before,
+.seritler.acik::after {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parlama.oynuyor {
+    animation: none;
+  }
+}
+
 .sayilar {
   position: fixed;
   inset: 0;

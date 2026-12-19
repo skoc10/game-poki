@@ -4,12 +4,15 @@ import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { hareketCozumle } from "../dunya/hareket";
 import { EGITMEN_BASLANGIC } from "../dunya/ustaOcagiDuzeni";
-import { duzRenk } from "../cekirdek/malzeme";
+import { duzRenk, isiyanRenk, kenarIsigi } from "../cekirdek/malzeme";
 
 /** Yürüme hızı (metre/saniye). */
 export const YURUME_HIZI = 2.8;
 /** Koşma hızı (metre/saniye). */
 export const KOSU_HIZI = 6;
+/** Hedef gösterme ve kristal fırlatma hareketlerinin süresi (saniye). */
+const ISARET_SURESI = 0.75;
+const FIRLATMA_SURESI = 0.6;
 /** Eğitmenin çarpışma yarıçapı (metre). */
 const YARICAP = 0.32;
 /** Suda en fazla bu kadar batar; ötesine zaten giremez. */
@@ -44,7 +47,15 @@ function modelOlustur(sahne: Scene): EgitmenModeli {
     goz: duzRenk(sahne, "egitmenGoz", 0.12, 0.1, 0.1),
     heybe: duzRenk(sahne, "egitmenHeybe", 0.58, 0.38, 0.2),
     kilim: duzRenk(sahne, "egitmenKilim", 0.82, 0.33, 0.26),
+    nakis: duzRenk(sahne, "egitmenNakis", 0.88, 0.8, 0.6),
+    kemer: duzRenk(sahne, "egitmenKemer", 0.3, 0.19, 0.12),
+    toka: duzRenk(sahne, "egitmenToka", 0.9, 0.74, 0.3),
+    ak: duzRenk(sahne, "egitmenAk", 1, 1, 1),
+    yanak: duzRenk(sahne, "egitmenYanak", 0.93, 0.62, 0.52),
+    kristal: isiyanRenk(sahne, "egitmenKristal", 0.42, 0.93, 0.86),
   };
+  // Kenarlardan vuran hafif ışık, eğitmeni arka plandan ayırır.
+  for (const malzeme of Object.values(renkler)) kenarIsigi(malzeme, 0.12);
 
   const ekle = (ag: Mesh, ebeveyn: TransformNode, malzeme: keyof typeof renkler, x: number, y: number, z: number): Mesh => {
     ag.parent = ebeveyn;
@@ -68,6 +79,9 @@ function modelOlustur(sahne: Scene): EgitmenModeli {
     const kalca = eklem(`${ad}Kalca`, x, 0.7, 0);
     ekle(kutu(`${ad}Bacak`, 0.16, 0.58, 0.18), kalca, "pantolon", 0, -0.29, 0);
     ekle(kutu(`${ad}Cizme`, 0.18, 0.16, 0.28), kalca, "cizme", 0, -0.62, 0.04);
+    // Çizmenin kıvrık konçu ve koyu tabanı.
+    ekle(kutu(`${ad}Konc`, 0.2, 0.07, 0.22), kalca, "heybe", 0, -0.5, 0.01);
+    ekle(kutu(`${ad}Taban`, 0.19, 0.04, 0.3), kalca, "kemer", 0, -0.69, 0.04);
     return kalca;
   };
   const solBacak = bacak("sol", -0.12);
@@ -81,12 +95,32 @@ function modelOlustur(sahne: Scene): EgitmenModeli {
   );
   panco.convertToFlatShadedMesh();
   ekle(panco, govde, "panco", 0, 0.98, 0);
+  // Pançonun eteğinde nakışlı kuşak, altında kemer ve tokası.
+  const etek = MeshBuilder.CreateCylinder("pancoEtek", { height: 0.07, diameterTop: 0.585, diameterBottom: 0.64, tessellation: 6 }, sahne);
+  etek.convertToFlatShadedMesh();
+  ekle(etek, govde, "nakis", 0, 0.725, 0);
+  const yaka = MeshBuilder.CreateCylinder("pancoYaka", { height: 0.05, diameterTop: 0.31, diameterBottom: 0.36, tessellation: 6 }, sahne);
+  yaka.convertToFlatShadedMesh();
+  ekle(yaka, govde, "nakis", 0, 1.235, 0);
+  ekle(kutu("kemer", 0.36, 0.07, 0.24), govde, "kemer", 0, 0.7, 0);
+  ekle(kutu("toka", 0.08, 0.08, 0.02), govde, "toka", 0, 0.7, 0.125);
+  // Kemerde asılı Yuva Kristali: ışıyan gövde ve sarı kuşak.
+  const kristal = MeshBuilder.CreatePolyhedron("belKristali", { type: 1, size: 0.055 }, sahne);
+  ekle(kristal, govde, "kristal", 0.2, 0.66, 0.09).scaling.y = 1.35;
+  ekle(kutu("belKristaliKusak", 0.1, 0.022, 0.1), govde, "toka", 0.2, 0.66, 0.09);
+  // Heybenin göğüsten geçen kayışı.
+  const kayis = ekle(kutu("heybeKayisi", 0.05, 0.52, 0.02), govde, "heybe", 0, 1.02, 0.19);
+  kayis.rotation.z = 0.62;
+  kayis.rotation.x = -0.26;
 
   // Kollar: omuzdan dönen eklemler.
   const kol = (ad: string, x: number): TransformNode => {
     const omuz = eklem(`${ad}Omuz`, x, 1.2, 0);
     ekle(kutu(`${ad}Kol`, 0.1, 0.44, 0.1), omuz, "gomlek", 0, -0.22, 0);
     ekle(kutu(`${ad}El`, 0.09, 0.09, 0.09), omuz, "ten", 0, -0.48, 0);
+    // Kol ağzında nakışlı bilek bandı, omuzda pançonun kanadı.
+    ekle(kutu(`${ad}Bilek`, 0.115, 0.05, 0.115), omuz, "nakis", 0, -0.42, 0);
+    ekle(kutu(`${ad}Omuzluk`, 0.15, 0.13, 0.19), omuz, "panco", 0, -0.04, 0);
     return omuz;
   };
   const solKol = kol("sol", -0.26);
@@ -110,6 +144,21 @@ function modelOlustur(sahne: Scene): EgitmenModeli {
   ekle(kutu("solGoz", 0.035, 0.055, 0.02), govde, "goz", -0.07, 1.51, 0.178);
   ekle(kutu("sagGoz", 0.035, 0.055, 0.02), govde, "goz", 0.07, 1.51, 0.178);
 
+  // Gözlerdeki ışık, kaşlar, ağız, yanaklar ve alna düşen perçem.
+  ekle(kutu("solGozIsigi", 0.014, 0.018, 0.01), govde, "ak", -0.062, 1.527, 0.19);
+  ekle(kutu("sagGozIsigi", 0.014, 0.018, 0.01), govde, "ak", 0.078, 1.527, 0.19);
+  ekle(kutu("solKas", 0.06, 0.016, 0.02), govde, "sac", -0.07, 1.565, 0.176).rotation.z = 0.1;
+  ekle(kutu("sagKas", 0.06, 0.016, 0.02), govde, "sac", 0.07, 1.565, 0.176).rotation.z = -0.1;
+  ekle(kutu("agiz", 0.05, 0.014, 0.02), govde, "kemer", 0, 1.44, 0.172);
+  ekle(kutu("solYanak", 0.04, 0.026, 0.02), govde, "yanak", -0.115, 1.465, 0.15);
+  ekle(kutu("sagYanak", 0.04, 0.026, 0.02), govde, "yanak", 0.115, 1.465, 0.15);
+  ekle(kutu("burun", 0.03, 0.035, 0.03), govde, "ten", 0, 1.49, 0.19);
+  const percem = ekle(kutu("percem", 0.2, 0.07, 0.07), govde, "sac", 0.03, 1.655, 0.14);
+  percem.rotation.z = -0.22;
+  percem.rotation.x = 0.3;
+  ekle(kutu("solKulak", 0.03, 0.06, 0.05), govde, "ten", -0.19, 1.51, 0);
+  ekle(kutu("sagKulak", 0.03, 0.06, 0.05), govde, "ten", 0.19, 1.51, 0);
+
   // Heybe ve üstüne bağlı dürülmüş kilim.
   ekle(kutu("heybe", 0.3, 0.32, 0.15), govde, "heybe", 0, 1.0, -0.27);
   const kilim = MeshBuilder.CreateCylinder("kilim", { height: 0.36, diameter: 0.12, tessellation: 8 }, sahne);
@@ -132,6 +181,10 @@ export class Egitmen {
   private hizZ = 0;
   private adimFazi = 0;
   private zaman = 0;
+  /** Süren el hareketi: yoldaşa hedef gösterme ya da kristal fırlatma. */
+  private hareket: { tur: "isaret" | "firlatma"; gecen: number } | null = null;
+  /** El hareketi sırasında dönülen yön. */
+  private bakisYonu: number | null = null;
   private readonly model: EgitmenModeli;
 
   constructor(
@@ -146,6 +199,19 @@ export class Egitmen {
   /** Eğitmenin ayaklarının bulunduğu nokta. */
   get konum(): Vector3 {
     return this.model.kok.position;
+  }
+
+  /** Yoldaşına hedefi gösterir: verilen noktaya döner ve kolunu uzatır. */
+  isaretEt(x: number, z: number): void {
+    this.bakisYonu = Math.atan2(x - this.x, z - this.z);
+    this.hareket = { tur: "isaret", gecen: 0 };
+  }
+
+  /** Kristali fırlatır: verilen noktaya döner, kolunu geriye alıp savurur. */
+  firlat(x: number, z: number): void {
+    this.bakisYonu = Math.atan2(x - this.x, z - this.z);
+    this.yon = this.bakisYonu;
+    this.hareket = { tur: "firlatma", gecen: 0 };
   }
 
   /**
@@ -180,6 +246,10 @@ export class Egitmen {
     if (niyetVar) {
       const hedefYon = Math.atan2(niyetX, niyetZ);
       this.yon += aciFarki(hedefYon, this.yon) * yumusatma(13, dt);
+      this.bakisYonu = null;
+    } else if (this.bakisYonu !== null) {
+      // Dururken verilen komutta hedefe döner.
+      this.yon += aciFarki(this.bakisYonu, this.yon) * yumusatma(12, dt);
     }
 
     const kok = this.model.kok;
@@ -224,6 +294,29 @@ export class Egitmen {
     const ziplama = hareketli ? Math.abs(Math.cos(this.adimFazi)) * 0.05 * (0.4 + oran) : 0;
     govde.position.y = ziplama + (hareketli ? 0 : nefes * 0.006);
     govde.rotation.x += (oran * 0.2 - govde.rotation.x) * yumusatma(8, dt);
+
+    // El hareketi yürüyüşün kol salınımının üstüne biner.
+    const hareket = this.hareket;
+    if (hareket) {
+      hareket.gecen += dt;
+      const sure = hareket.tur === "isaret" ? ISARET_SURESI : FIRLATMA_SURESI;
+      const t = hareket.gecen / sure;
+      if (t >= 1) {
+        this.hareket = null;
+        this.bakisYonu = null;
+      } else if (hareket.tur === "isaret") {
+        // Kol hızla ileri uzanır, bir süre hedefi gösterir, sonra iner.
+        const kalkis = Math.min(1, t / 0.18) * Math.min(1, (1 - t) / 0.3);
+        sagKol.rotation.x = sagKol.rotation.x * (1 - kalkis) - 1.5 * kalkis;
+        sagKol.rotation.z = 0.1 * (1 - kalkis);
+      } else {
+        // Kol önce geriye ve yukarı gerilir, sonra öne doğru savrulur.
+        // Açı 0 iken kol aşağıda, 2.9 iken başın arkasında yukarıdadır.
+        const aci = t < 0.3 ? (t / 0.3) * 2.9 : 2.9 - Math.min(1, (t - 0.3) / 0.2) * 2.3;
+        const agirlik = Math.min(1, (1 - t) / 0.3);
+        sagKol.rotation.x = sagKol.rotation.x * (1 - agirlik) - aci * agirlik;
+      }
+    }
 
     const hedefAtki = 0.22 + oran * 1.0 + Math.sin(this.zaman * 5.5) * (0.04 + oran * 0.1);
     atkiUcu.rotation.x += (hedefAtki - atkiUcu.rotation.x) * yumusatma(9, dt);
