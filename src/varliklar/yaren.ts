@@ -1,8 +1,10 @@
+import { gucAdi, kademe, yarenAdi } from "../veri/evrimler";
 import type { Scene } from "@babylonjs/core";
 import { aciFarki, kistir, yumusatma } from "../cekirdek/matematik";
 import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { hareketCozumle } from "../dunya/hareket";
+import { bireyOlustur, type YarenBireyi } from "../kurallar/birey";
 import { IzTakibi } from "../kurallar/izTakibi";
 import type { YarenTuru } from "../veri/yarenler";
 import { YarenModeli } from "./yarenModeli";
@@ -11,8 +13,19 @@ import { YarenModeli } from "./yarenModeli";
  * - bekliyor: olduğu yerde durur (minderde ya da dünyada).
  * - iniyor: minderden yere atlar.
  * - takip: liderin izini sürer.
+ * - serbest: nereye gideceğini dışarıdan alır (yabanıl dolaşma, dövüş).
  */
-export type YarenDurumu = "bekliyor" | "iniyor" | "takip";
+export type YarenDurumu = "bekliyor" | "iniyor" | "takip" | "serbest";
+
+/** Yareni kurarken verilebilecek ek bilgiler. */
+export interface YarenSecenekleri {
+  /** Yarenin seviyesi ve canı; verilmezse birinci seviyede yeni bir yaren. */
+  birey?: YarenBireyi;
+  /** Türün ölçüsüne göre boyu; sürüdekiler birbirinden biraz farklı olsun diye. */
+  olcek?: number;
+  /** Nefes ve kuyruk hareketinin başlangıç anı. */
+  zamanKaymasi?: number;
+}
 
 /** Yarenin peşinden gittiği kişi. */
 export interface Lider {
@@ -46,8 +59,21 @@ export class Yaren {
   /** O anki gerçek hızı (metre/saniye). */
   hiz = 0;
   durum: YarenDurumu = "bekliyor";
+  /** Seviyesi, deneyimi ve canı. */
+  birey: YarenBireyi;
+  /** Bayıldı mı; bayılan yaren kıpırdamaz. */
+  baygin = false;
+  /** Bu yarenin türünün ölçüsüne göre boyu; sürüdekiler birbirinden biraz farklıdır. */
+  private readonly tabanOlcek: number;
+  /** Evrim kademesinin boy çarpanı; evrilince yeni değerine doğru ağır ağır büyür. */
+  private kademeBoyu: number;
 
   readonly model: YarenModeli;
+  /** Bu karede gidilmek istenen yer ve hız; her karede yeniden verilmelidir. */
+  private niyet: { x: number; z: number; hiz: number } | null = null;
+  /** Bu karede bakılmak istenen nokta. */
+  private bakis: { x: number; z: number; govdeyle: boolean } | null = null;
+  private buyume = 1;
   private readonly iz = new IzTakibi();
   private readonly beklemeYonu: number;
   private hizX = 0;
@@ -67,12 +93,17 @@ export class Yaren {
     z: number,
     yon: number,
     private yukseklik = 0,
+    secenekler: YarenSecenekleri = {},
   ) {
     this.x = x;
     this.z = z;
     this.yon = yon;
     this.beklemeYonu = yon;
-    this.model = new YarenModeli(sahne, tur, dunya.golgeler);
+    this.birey = secenekler.birey ?? bireyOlustur(0, tur.kimlik, 1);
+    this.tabanOlcek = secenekler.olcek ?? 1;
+    this.kademeBoyu = kademe(this.birey.tur, this.birey.seviye).boy;
+    this.model = new YarenModeli(sahne, tur, dunya.golgeler, secenekler.zamanKaymasi);
+    this.model.kok.scaling.setAll(this.olcek);
     this.model.kok.position.set(x, this.zemin() + yukseklik, z);
     this.model.kok.rotation.y = yon;
   }
@@ -102,12 +133,131 @@ export class Yaren {
     this.iz.sifirla();
   }
 
+  /** Modelin ölçeği: kendi boyu ile evrim kademesinin boyunun çarpımı. */
+  get olcek(): number {
+    return this.tabanOlcek * this.kademeBoyu;
+  }
+
+  /** Yarenin o anki adı; evrildikçe değişir. */
+  get ad(): string {
+    return yarenAdi(this.birey);
+  }
+
+  /** İmza gücünün o anki adı. */
+  get gucAdi(): string {
+    return gucAdi(this.tur.guc.ad, this.birey.tur, this.birey.seviye);
+  }
+
+  /** İmza gücünün hasarına evrim kademesinden gelen çarpan. */
+  get gucCarpani(): number {
+    return kademe(this.birey.tur, this.birey.seviye).guc;
+  }
+
+  /** Çarpışma yarıçapı (metre). */
+  get yaricap(): number {
+    return this.tur.gorunum.yaricap * this.olcek;
+  }
+
+  /** Gövdesinin ortası; güçler ve kristal buraya nişan alır. */
+  get govdeOrtasi(): { x: number; y: number; z: number } {
+    return { x: this.x, y: this.model.kok.position.y + this.tur.gorunum.boy * this.olcek * 0.5, z: this.z };
+  }
+
+  /** Çiziliyor ve güncelleniyor mu; uzaktaki yabanıl yarenler kapatılır. */
+  get etkin(): boolean {
+    return this.model.kok.isEnabled();
+  }
+
+  set etkin(deger: boolean) {
+    this.model.goster(deger);
+  }
+
+  /** Yarenin görünen büyüklüğü: 1 tam boy, 0 görünmez. Kristale girerken küçülür. */
+  set buyukluk(deger: number) {
+    this.buyume = deger;
+    this.model.kok.scaling.setAll(Math.max(0.001, this.olcek * deger));
+  }
+
+  get buyukluk(): number {
+    return this.buyume;
+  }
+
+  /** Yareni dışarıdan yönlendirilir hale getirir; `yonlendir` ile yürütülür. */
+  serbestBirak(): void {
+    this.durum = "serbest";
+    this.inis = null;
+    this.yukseklik = 0;
+    this.niyet = null;
+  }
+
+  /** Yaren yeniden liderinin peşine takılır. */
+  takibeDon(): void {
+    this.durum = "takip";
+    this.inis = null;
+    this.yukseklik = 0;
+    this.iz.sifirla();
+    this.takilmaSuresi = 0;
+    this.atlananNokta = 0;
+  }
+
+  /** Serbest yarene bu karede gideceği yeri ve en yüksek hızını söyler. */
+  yonlendir(x: number, z: number, hiz: number): void {
+    this.niyet = { x, z, hiz };
+  }
+
+  /** Serbest yaren dururken bu noktaya bakar; `govdeyle` verilirse gövdesini de hemen çevirir. */
+  yuzunuDon(x: number, z: number, govdeyle = false): void {
+    this.bakis = { x, z, govdeyle };
+  }
+
+  /** Yareni engellere bakmadan verilen yere koyar. */
+  isinla(x: number, z: number): void {
+    this.x = x;
+    this.z = z;
+    this.hizX = 0;
+    this.hizZ = 0;
+    this.hiz = 0;
+    this.model.kok.position.set(x, this.zemin() + this.yukseklik, z);
+  }
+
+  /** Yaren bayılır: yan yatar, kıpırdamaz. */
+  bayil(): void {
+    this.baygin = true;
+    this.model.bayilt(true);
+  }
+
+  /** Bayılan yaren ayağa kalkar. */
+  ayil(): void {
+    this.baygin = false;
+    this.model.bayilt(false);
+  }
+
+  /** Yareni sahneden kaldırır. */
+  kaldir(): void {
+    this.model.kaldir();
+  }
+
   /** Yareni bir kare ilerletir. */
   guncelle(dt: number, lider: Lider): void {
-    if (dt <= 0) return;
+    if (dt <= 0 || !this.etkin) return;
 
-    if (this.durum === "takip") this.takipEt(dt, lider);
+    // Evrilen yaren yeni boyuna ağır ağır büyür.
+    const hedefBoy = kademe(this.birey.tur, this.birey.seviye).boy;
+    if (Math.abs(hedefBoy - this.kademeBoyu) > 0.002) {
+      this.kademeBoyu += (hedefBoy - this.kademeBoyu) * yumusatma(2.5, dt);
+      this.model.kok.scaling.setAll(Math.max(0.001, this.olcek * this.buyume));
+    }
+
+    if (this.baygin) {
+      this.hiz = 0;
+      this.hizX = 0;
+      this.hizZ = 0;
+      this.niyet = null;
+      this.bakis = null;
+      this.model.basBakisi = 0;
+    } else if (this.durum === "takip") this.takipEt(dt, lider);
     else if (this.durum === "iniyor") this.minderdenIn(dt, lider);
+    else if (this.durum === "serbest") this.serbestYuru(dt);
     else this.bekle(dt, lider);
 
     const kok = this.model.kok;
@@ -135,6 +285,65 @@ export class Yaren {
     const hedefYon = uzaklik < 3.5 ? this.lidereYon(lider) : this.beklemeYonu;
     this.yon += aciFarki(hedefYon, this.yon) * yumusatma(3, dt);
     this.model.basBakisi = uzaklik < 6.5 ? aciFarki(this.lidereYon(lider), this.yon) : 0;
+  }
+
+  /** Dışarıdan verilen niyete göre yürür; niyet yoksa yavaşlayıp durur. */
+  private serbestYuru(dt: number): void {
+    const niyet = this.niyet;
+    const bakis = this.bakis;
+    this.niyet = null;
+    this.bakis = null;
+
+    let yonX = 0;
+    let yonZ = 0;
+    let hedefHiz = 0;
+    if (niyet) {
+      const dx = niyet.x - this.x;
+      const dz = niyet.z - this.z;
+      const uzaklik = Math.hypot(dx, dz);
+      if (uzaklik > 0.08) {
+        yonX = dx / uzaklik;
+        yonZ = dz / uzaklik;
+        // Hedefe yaklaşırken yavaşlar ki üstünden geçip geri dönmesin.
+        hedefHiz = Math.min(niyet.hiz, uzaklik * 5);
+      }
+    }
+    const ivme = yumusatma(hedefHiz > 0 ? 9 : 13, dt);
+    this.hizX += (yonX * hedefHiz - this.hizX) * ivme;
+    this.hizZ += (yonZ * hedefHiz - this.hizZ) * ivme;
+
+    if (Math.hypot(this.hizX, this.hizZ) > 0.02) {
+      const varilan = hareketCozumle(
+        this.dunya.arazi,
+        this.dunya.engeller,
+        this.x,
+        this.z,
+        this.x + this.hizX * dt,
+        this.z + this.hizZ * dt,
+        this.yaricap,
+      );
+      this.hiz = Math.hypot(varilan.x - this.x, varilan.z - this.z) / dt;
+      this.x = varilan.x;
+      this.z = varilan.z;
+    } else {
+      this.hiz = 0;
+    }
+
+    const bakisYonu = bakis ? Math.atan2(bakis.x - this.x, bakis.z - this.z) : null;
+    if (bakisYonu !== null && bakis?.govdeyle) {
+      this.yon += aciFarki(bakisYonu, this.yon) * yumusatma(12, dt);
+      this.model.basBakisi = 0;
+    } else if (this.hiz > 0.25) {
+      this.yon += aciFarki(Math.atan2(this.hizX, this.hizZ), this.yon) * yumusatma(10, dt);
+      this.model.basBakisi = 0;
+    } else if (bakisYonu !== null) {
+      // Önce başını çevirir; çok yana kalıyorsa gövdesini de döndürür.
+      const fark = aciFarki(bakisYonu, this.yon);
+      this.model.basBakisi = fark;
+      if (Math.abs(fark) > 0.7) this.yon += fark * yumusatma(4, dt);
+    } else {
+      this.model.basBakisi = 0;
+    }
   }
 
   private minderdenIn(dt: number, lider: Lider): void {
@@ -197,7 +406,7 @@ export class Yaren {
       this.z,
       this.x + this.hizX * dt,
       this.z + this.hizZ * dt,
-      this.tur.gorunum.yaricap,
+      this.yaricap,
     );
     this.hiz = Math.hypot(varilan.x - this.x, varilan.z - this.z) / dt;
     this.x = varilan.x;

@@ -8,7 +8,18 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 
 ## Durum
 
-**A1 (ilk yaren) tamamlandı.** Oyun Usta Ocağı'nda başlıyor: üç başlangıç yareni (Korpul, Çarkıl, Tomur) minderlerinde bekliyor. Yanlarına gidip `E` ile tanışıyor, birini yoldaş seçiyorsun; seçilen yaren kapıdan çıkıp çayırda peşinden geliyor. Henüz savaş, yakalama ya da görev yok. Sıradaki aşama A2: savaş çekirdeği.
+**A2–A5'in ilk sürümü tamamlandı: yabanıl yarenler, dövüş ve yakalama, seviyeler, evler ve arenalar.**
+
+- Oyun Usta Ocağı'nda başlıyor: üç başlangıç yareni (Korpul, Çarkıl, Tomur) minderlerinde bekliyor. Yanlarına gidip `E` ile tanışıyor, birini yoldaş seçiyorsun.
+- Çayırova'da dört yabanıl tür dolaşıyor: Pıtrak ve Yelpir sürü halinde, Tıkır ve Çıngı tek başına. Uysallar bakar, ürkekler koşana yaklaşmaz, yırtıcılar yanından geçene saldırır.
+- Bir yarene bakıp `F` ile yoldaşını dövüşe salıyorsun; `1` imza gücünü attırır (Su Çarkı, Kor Yuvarlağı, Filiz Oku). Zayıflayan yarene `Q` ile Yuva Kristali atıp koleksiyonuna katıyorsun. Başta tek kristalin var; tutmazsa kristal geri döner.
+- Her yarenin seviyesi ayrıdır; dövüşen yaren deneyim kazanır, seviye atladıkça güçlenir. Bayılan yaren bir süre dinlenir; `Tab` sıradaki yareni çağırır.
+- Her türün üç evrim kademesi var: yaren 8. ve 16. seviyede evrilir (Çarkıl → Çağıl → Girdabıl gibi); adı değişir, boyu büyür, özellikleri ve imza gücü artar.
+- Haritada üç oba (evler, köy ateşi, armağan veren ev sahipleri) ve iki arena var. Arenaya yeterince yarenin varsa girersin; bekçinin yarenlerini sırayla yenince Yuva Kristali ve şifa meyvesi kazanırsın.
+
+Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).
+
+Çevre, Kenney'nin CC0 lisanslı hazır modelleriyle kuruludur: çam ve meşe çeşitleri, kayalar, çalılar, çiçek öbekleri, otlar, mantarlar, kütükler ve nilüferler araziye serpilir; Usta Ocağı'nın avlusunda çeşme, fenerler ve bostan, göl sırtında bir kamp, kuzeybatı yolunun sonunda eski taşlar, doğu yolunun sonunda gezgin tezgâhları durur.
 
 ## Çalıştırma
 
@@ -39,8 +50,14 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 |---|---|
 | `W` `A` `S` `D` ya da ok tuşları | Yürü |
 | `Shift` | Koş |
-| `E` | Yakındaki yarenle tanış |
-| `Enter` / `Esc` | Tanışma kartında: yoldaş seç / vazgeç |
+| `E` | Yakındaki yarenle tanış, ev sahibi ya da arena bekçisiyle konuş |
+| `Enter` / `Esc` | Pencerelerde: onayla / kapat |
+| `F` | Yoldaşını hedefteki yarenle dövüşe sal; dövüşte geri çağır |
+| `1` | Dövüşte imza gücünü kullan |
+| `Q` | Hedefteki yarene Yuva Kristali at |
+| `Tab` | Sıradaki yareni çağır |
+| `H` | Yoldaşa şifa meyvesi ver |
+| `C` | Koleksiyon; yarene tıklayarak ya da numarasına basarak yoldaş seç |
 | Fare | Kamerayı çevir (ekrana tıklayınca fare oyuna kilitlenir) |
 | Tekerlek | Yaklaş, uzaklaş |
 | `Esc` | Fareyi serbest bırak |
@@ -50,16 +67,31 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 
 ```
 src/
-  cekirdek/    oyun döngüsü, girdi, kamera, matematik, ortak ağ ve malzeme yardımcıları
-  dunya/       arazi, çarpışma, hareket kuralları, bitki örtüsü, gökyüzü, Usta Ocağı
-  varliklar/   eğitmen, yaren ve yaren modeli üreticisi
-  veri/        elementler ve yaren türleri (görünümleri dahil)
-  kurallar/    görüntüden bağımsız oyun kuralları: element çarkı, iz takibi
-  arayuz/      açılış ekranı, görev satırı, tanışma kartı ve diğer HTML katmanı
+  cekirdek/    oyun döngüsü, macera akışı (hedef, dövüş, yakalama, arena), girdi, kamera, matematik
+  dunya/       arazi, çarpışma, hareket kuralları, bitki ve süs yerleşimi, ev ve arena düzeni, model yükleme, Usta Ocağı
+  varliklar/   eğitmen, yaren ve yaren modeli üreticisi, yabanıl yaren sürüleri, obaların ve arenaların kişileri
+  savas/       bire bir dövüş, imza gücü mermileri, Yuva Kristali atışı, parçacık efektleri
+  veri/        elementler, yaren türleri (görünümleri dahil), yaşam alanları, obalar ve arenalar, çevre modeli kataloğu
+  kurallar/    görüntüden bağımsız oyun kuralları: element çarkı, seviye ve deneyim, hasar, yakalama, koleksiyon, sürü, arena
+  arayuz/      açılış ekranı, görev satırı, yoldaş ve hedef panelleri, koleksiyon ve konuşma pencereleri
+public/
+  modeller/    oyunun kullandığı hazır çevre modelleri (GLB) ve lisans dosyaları
 docs/          tasarım planı
-indirilenler/  indirilen hazır model paketleri (depoya girmez)
+indirilenler/  indirilen hazır model paketlerinin arşivleri (depoya girmez)
 ```
 
-Arazi yüksekliği, çarpışma, hareket, oda düzeni, element çarkı ve iz takibi kuralları görüntüden bağımsız yazılmıştır ve `*.test.ts` dosyalarıyla sınanır.
+Arazi yüksekliği, çarpışma, hareket, oda düzeni, bitki ve süs yerleşimi, ev ve arena düzeni, model dosyası okuma, element çarkı, seviye, hasar, yakalama, koleksiyon, sürü ve arena kuralları görüntüden bağımsız yazılmıştır ve `*.test.ts` dosyalarıyla sınanır.
 
-Yarenler hazır model değildir: her türün görünümü `src/veri/yarenler.ts` içinde parça parça tanımlanır ve oyun açılırken koddan kurulur.
+Yarenler hazır model değildir: her türün görünümü `src/veri/yarenler.ts` ve `src/veri/yabanilYarenler.ts` içinde parça parça tanımlanır ve oyun açılırken koddan kurulur. Obalardaki kişiler de koddan kurulur.
+
+## Çevre modelleri
+
+Çevre modelleri `public/modeller/` altında durur ve oyun açılırken indirilir. Hangi modelin kullanıldığı, ölçeği ve gölge düşürüp düşürmediği [src/veri/modeller.ts](src/veri/modeller.ts) içindeki katalogdadır.
+
+- Modelleri oyunun kendi küçük GLB okuyucusu okur ([src/cekirdek/glb.ts](src/cekirdek/glb.ts)); ek bir yükleyici kitaplığı gerekmez.
+- Paketlerin kendi renkleri yerine, her malzeme katalogdaki palete göre boyanır; böylece modeller arazinin tonlarıyla uyuşur.
+- Araziye serpilenlerin yeri [src/dunya/yerlesim.ts](src/dunya/yerlesim.ts), elle konan süslerin yeri [src/dunya/dekorDuzeni.ts](src/dunya/dekorDuzeni.ts) içindedir.
+- Evler ve arenalar tek model değildir: duvar, çatı, çit ve direk parçalarından [src/dunya/yapiDuzeni.ts](src/dunya/yapiDuzeni.ts) içinde kurulur. Obaların ve arenaların yeri, kadrosu ve ödülleri [src/veri/yerler.ts](src/veri/yerler.ts) içindedir.
+- Yeni model eklemek için: dosyayı `public/modeller/` altına koy, kataloğa bir satır ekle. Sınamalar dosyanın okunabildiğini, bütün malzemelerinin palette olduğunu ve klasörde kullanılmayan dosya kalmadığını denetler.
+
+Modellerin kaynağı ve lisansı: [LISANSLAR.md](LISANSLAR.md).

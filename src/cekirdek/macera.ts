@@ -1,0 +1,905 @@
+import { Matrix, MeshBuilder, Vector3, type Mesh, type Scene } from "@babylonjs/core";
+import type { Arayuz, KoleksiyonSatiri } from "../arayuz/arayuz";
+import { BASLANGIC } from "../dunya/arazi";
+import type { Dunya } from "../dunya/dunya";
+import { obadaMi } from "../dunya/yapiDuzeni";
+import { arenaOdulu, girisDurumu, meydanDurumu } from "../kurallar/arena";
+import {
+  BASLANGIC_SEVIYESI,
+  azamiCan,
+  canOrani,
+  deneyimEkle,
+  dovusDeneyimi,
+  dovusebilirMi,
+  gerekenDeneyim,
+  type YarenBireyi,
+} from "../kurallar/birey";
+import { Koleksiyon } from "../kurallar/koleksiyon";
+import { kristaliKirarMi, yakalamaOlasiligi } from "../kurallar/yakalama";
+import { Dovus, type HasarOlayi } from "../savas/dovus";
+import { patlama } from "../savas/efektler";
+import { KristalAtisi } from "../savas/kristalAtisi";
+import type { Egitmen } from "../varliklar/egitmen";
+import { Halk, type ArenaSahnesi, type ObaSakini } from "../varliklar/halk";
+import { YabanHayat } from "../varliklar/yabanHayat";
+import { Yaren } from "../varliklar/yaren";
+import { ELEMENTLER } from "../veri/elementler";
+import { gucAdi, kademeSirasi, yarenAdi } from "../veri/evrimler";
+import { YAREN_TURLERI, type Mizac } from "../veri/yarenler";
+import { ARENA_YARICAPI, odulYazisi } from "../veri/yerler";
+import type { Girdi } from "./girdi";
+import type { TakipKamerasi } from "./kamera";
+import { isiyanRenk } from "./malzeme";
+
+/** Bir yarenin hedef alınabildiği en uzak mesafe (metre). */
+const HEDEF_MENZILI = 17;
+/** Hedefin, bakış yönünden en fazla sapabileceği açı (radyan). */
+const HEDEF_ACISI = 0.5;
+/** Dövüş başlarken yoldaş eğitmenden bundan uzaktaysa önce yanına gelir (metre). */
+const YOLDAS_YAKINLIGI = 12;
+/** Bu kadar yakındaki yaren, bakış yönünden çok sapsa da hedef alınır (metre). */
+const YAKIN_HEDEF = 3;
+/** Eğitmen dövüşten bu kadar uzaklaşırsa yoldaş geri çağrılır (metre). */
+const AYRILMA_MESAFESI = 30;
+/** Bir dövüş bittikten sonra yırtıcıların yeniden saldırmadan önce beklediği süre (saniye). */
+const SALDIRI_MOLASI = 7;
+/** Bayılan yoldaşın kristaline dönmeden önce yerde kaldığı süre (saniye). */
+const BAYGIN_KALMA = 1.5;
+const KUCULME_SURESI = 0.3;
+const BUYUME_SURESI = 0.35;
+/** Usta Ocağı'nın çevresinde yarenlerin çabuk dinlendiği alanın yarıçapı (metre). */
+const OCAK_YARICAPI = 10;
+/** Eğitmen arenanın çitinden bu kadar uzaklaşırsa meydan okuma biter (metre). */
+const ARENADAN_AYRILMA = 9;
+/** Arenada iki dövüş arasındaki soluklanma (saniye). */
+const DOVUS_ARASI = 1.6;
+/** Arena yarenlerinin, meydan okuma bittikten sonra toparlanma süresi (saniye). */
+const KADRO_TOPARLANMASI = 4;
+/** Görev satırındaki yön okları; kameranın baktığı yönden saat yönünde. */
+const YON_OKLARI = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
+/** Koleksiyon penceresi açıkken içeriğin yenilenme aralığı (saniye). */
+const PENCERE_YENILEME = 0.5;
+
+const MIZAC_ADI: Record<Mizac, string> = {
+  baslangic: "Yoldaş",
+  uysal: "Uysal",
+  urkek: "Ürkek",
+  inatci: "İnatçı",
+  yirtici: "Yırtıcı",
+};
+
+const SAYI_TUSLARI = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
+
+function sureYaz(saniye: number): string {
+  const tam = Math.ceil(saniye);
+  return `${Math.floor(tam / 60)}:${String(tam % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Oyunun macera kısmı: yabanıl yarenler, hedef seçme, yoldaşı dövüşe salma,
+ * Yuva Kristali ile yakalama, koleksiyon ve seviyeler.
+ */
+export class Macera {
+  readonly koleksiyon = new Koleksiyon();
+  readonly yaban: YabanHayat;
+  /** Obaların ev sahipleri, arena bekçileri ve arena yarenleri. */
+  readonly halk: Halk;
+  /** Oyuncunun yanında yürüyen yaren; yoldaş bayıldıysa ya da seçilmediyse null. */
+  yoldas: Yaren | null = null;
+  /** Süren dövüş. */
+  dovus: Dovus | null = null;
+  /** Hedef alınan yabanıl yaren. */
+  hedef: Yaren | null = null;
+
+  private atis: KristalAtisi | null = null;
+  private atisIslendi = false;
+  private readonly isaret: Mesh;
+  /** Belirirken büyüyen yarenler. */
+  private readonly buyuyenler: Yaren[] = [];
+  /** Kristaline dönen (kaybolan) yoldaşlar. */
+  private readonly gidenler: Array<{ yaren: Yaren; bekleme: number; kuculme: number }> = [];
+  /** Süren arena meydan okuması: hangi arenada, kaçıncı rakipte, sıradaki dövüşe ne kadar kaldı. */
+  private meydan: { sahne: ArenaSahnesi; sira: number; ara: number } | null = null;
+  private sonGorev = "";
+  private saldiriMolasi = 0;
+  private pencereSayaci = 0;
+  private zaman = 0;
+
+  constructor(
+    private readonly sahne: Scene,
+    private readonly dunya: Dunya,
+    private readonly arayuz: Arayuz,
+    private readonly girdi: Girdi,
+    private readonly egitmen: Egitmen,
+    private readonly kamera: TakipKamerasi,
+  ) {
+    this.yaban = new YabanHayat(sahne, dunya);
+    this.halk = new Halk(sahne, dunya);
+
+    // Hedefin başının üstünde duran, aşağı bakan işaret.
+    this.isaret = MeshBuilder.CreateCylinder(
+      "hedefIsareti",
+      { height: 0.3, diameterTop: 0.24, diameterBottom: 0, tessellation: 4 },
+      sahne,
+    );
+    this.isaret.material = isiyanRenk(sahne, "hedefIsaretiRengi", 0.95, 0.72, 0.2);
+    this.isaret.isPickable = false;
+    this.isaret.setEnabled(false);
+  }
+
+  /** Usta Ocağı'nda seçilen yaren koleksiyonun ilk üyesi ve yoldaş olur. */
+  yoldasBelirle(yaren: Yaren): void {
+    yaren.birey = this.koleksiyon.yeni(yaren.tur.kimlik, BASLANGIC_SEVIYESI);
+    this.yoldas = yaren;
+  }
+
+  /**
+   * Macerayı bir kare ilerletir. Yarenlerin niyetlerini belirlediği için
+   * eğitmenden sonra çağrılmalıdır.
+   * @param oynaniyor Açılış ekranı kapandı mı.
+   */
+  guncelle(dt: number, oynaniyor: boolean): void {
+    this.zaman += dt;
+    this.saldiriMolasi = Math.max(0, this.saldiriMolasi - dt);
+    const pencereAcikti = this.arayuz.pencereAcik;
+    const kosuyor = this.girdi.kosuyorMu() && this.egitmen.hiz > 3.5;
+    this.yaban.dusun(dt, this.egitmen, kosuyor);
+
+    if (oynaniyor) {
+      if (pencereAcikti) {
+        this.pencereTuslari(dt);
+      } else {
+        this.hedefSec();
+        this.tuslar();
+        this.kisilerleKonus();
+        this.saldirganiKarsila();
+      }
+      // Pencere açıkken dövüş ve atış bekler.
+      if (!this.arayuz.pencereAcik) {
+        this.meydanGuncelle(dt);
+        this.dovusGuncelle(dt);
+        this.atisGuncelle(dt);
+        this.koleksiyon.zamanGecir(dt, this.ocakBasinda(), this.dovus ? this.dovus.bizim.birey.no : null);
+        this.yoldasiGeriGetir();
+      }
+    }
+
+    this.yaban.ilerlet(dt, this.egitmen);
+    this.halk.guncelle(dt, this.zaman, this.egitmen, this.dovus?.rakip ?? null);
+    this.yoldas?.guncelle(dt, this.egitmen);
+    this.gecisleriGuncelle(dt);
+    this.isaretGuncelle();
+    this.arayuzGuncelle(oynaniyor);
+  }
+
+  // -------------------------------------------------------------------------
+  // Girdi
+  // -------------------------------------------------------------------------
+
+  private tuslar(): void {
+    const girdi = this.girdi;
+    if (this.koleksiyon.sayi === 0) return;
+
+    if (girdi.basildiMi("KeyF")) {
+      if (this.dovus) this.geriCagir("geri çağırdın");
+      else if (this.meydan) this.meydandanCik(`${this.meydan.sahne.arena.ad}: meydan okumadan çekildin`);
+      else if (this.hedef) this.dovusBaslat(this.hedef);
+      else this.arayuz.bildir("Önce bir yarene yaklaş ve ona bak");
+    }
+    if (girdi.basildiMi("Digit1")) {
+      if (!this.dovus) this.arayuz.bildir("Güç için önce yoldaşını dövüşe sal (F)");
+      else if (this.dovus.gucAt() === "uzak") this.arayuz.bildir("Hedef çok uzakta");
+    }
+    if (girdi.basildiMi("KeyQ")) this.kristalAt();
+    if (girdi.basildiMi("Tab")) this.siradakiniCagir();
+    if (girdi.basildiMi("KeyH")) this.sifaVer(this.koleksiyon.yoldas?.no ?? 0);
+    if (girdi.basildiMi("KeyC")) this.koleksiyonuAc();
+  }
+
+  /** Koleksiyon ve konuşma pencereleri açıkken basılan tuşlar. */
+  private pencereTuslari(dt: number): void {
+    const girdi = this.girdi;
+    if (this.koleksiyon.sayi > 0) this.arayuz.etkilesimGoster(null);
+    if (this.arayuz.koleksiyonAcik) {
+      if (girdi.basildiMi("KeyC") || girdi.basildiMi("Escape")) {
+        this.arayuz.koleksiyonKapat();
+        this.girdi.kilitIste();
+        return;
+      }
+      SAYI_TUSLARI.forEach((tus, sira) => {
+        const birey = this.koleksiyon.yarenler[sira];
+        if (birey && girdi.basildiMi(tus)) this.yoldasDegistir(birey.no);
+      });
+      this.pencereSayaci -= dt;
+      if (this.pencereSayaci <= 0) this.koleksiyonuYenile();
+    } else if (this.arayuz.konusmaAcik) {
+      if (girdi.basildiMi("Enter") || girdi.basildiMi("NumpadEnter")) this.arayuz.konusmayiKapat(true);
+      else if (girdi.basildiMi("Escape")) this.arayuz.konusmayiKapat(false);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Hedef
+  // -------------------------------------------------------------------------
+
+  private hedefSec(): void {
+    // Dövüşte ve arenada hedef rakiptir; arenadayken çitin dışındaki yarenler hedef alınmaz.
+    if (this.dovus || this.meydan) {
+      this.hedef = this.dovus?.rakip ?? null;
+      return;
+    }
+    if (this.atis) return;
+
+    const ileri = this.kamera.ileri();
+    const bakis = Math.atan2(ileri.x, ileri.z);
+    let secilen: Yaren | null = null;
+    let enIyi = Infinity;
+    for (const yaren of this.yaban.yarenler) {
+      if (!yaren.etkin || yaren.baygin) continue;
+      const dx = yaren.x - this.egitmen.x;
+      const dz = yaren.z - this.egitmen.z;
+      const uzaklik = Math.hypot(dx, dz);
+      if (uzaklik > HEDEF_MENZILI) continue;
+      let aci = Math.abs(Math.atan2(dx, dz) - bakis) % (Math.PI * 2);
+      if (aci > Math.PI) aci = Math.PI * 2 - aci;
+      if (aci > HEDEF_ACISI && !(uzaklik < YAKIN_HEDEF && aci < 1.7)) continue;
+      // Seçili hedef, biraz daha iyi bir aday çıktı diye hemen bırakılmaz.
+      const puan = aci * 14 + uzaklik - (yaren === this.hedef ? 2.5 : 0);
+      if (puan < enIyi) {
+        enIyi = puan;
+        secilen = yaren;
+      }
+    }
+    this.hedef = secilen;
+  }
+
+  private isaretGuncelle(): void {
+    const hedef = this.hedef;
+    const goster = hedef !== null && hedef.etkin && hedef.buyukluk > 0.5;
+    if (this.isaret.isEnabled() !== goster) this.isaret.setEnabled(goster);
+    if (!goster || !hedef) return;
+    const tepe = hedef.model.kok.position.y + hedef.tur.gorunum.boy * hedef.olcek;
+    this.isaret.position.set(hedef.x, tepe + 0.42 + Math.sin(this.zaman * 4) * 0.06, hedef.z);
+    this.isaret.rotation.y = this.zaman * 2.2;
+  }
+
+  // -------------------------------------------------------------------------
+  // Dövüş
+  // -------------------------------------------------------------------------
+
+  /** Yoldaş şu anda dövüşe girebilir mi; giremiyorsa nedenini bildirir. */
+  private yoldasHazirMi(): Yaren | null {
+    const birey = this.koleksiyon.yoldas;
+    if (this.yoldas && dovusebilirMi(this.yoldas.birey)) return this.yoldas;
+    if (birey && !dovusebilirMi(birey)) {
+      const baska = this.koleksiyon.siradaki();
+      this.arayuz.bildir(
+        baska
+          ? `${yarenAdi(birey)} dinleniyor. Tab ile ${yarenAdi(baska)} gelsin`
+          : `${yarenAdi(birey)} dinleniyor; biraz bekle`,
+      );
+    }
+    return null;
+  }
+
+  /**
+   * Yoldaşı verilen yarenle dövüşe sokar.
+   * @param mesaj Gösterilecek bildirim; verilmezse kimin kiminle dövüştüğü yazılır.
+   */
+  private dovusBaslat(rakip: Yaren, mesaj?: string): void {
+    if (this.dovus || this.atis) return;
+    const yoldas = this.yoldasHazirMi();
+    if (!yoldas) return;
+    // Geride kalmış yoldaş önce eğitmenin yanına gelir; yoksa dövüş "çok uzaklaştın" diye hemen kesilir.
+    if (Math.hypot(yoldas.x - this.egitmen.x, yoldas.z - this.egitmen.z) > YOLDAS_YAKINLIGI) {
+      const yer = this.dunya.engeller.cozumle(this.egitmen.x + 1, this.egitmen.z + 0.6, yoldas.yaricap);
+      yoldas.isinla(yer.x, yer.z);
+    }
+    this.yaban.urkut(rakip, this.egitmen);
+    this.yaban.mesgulYap(rakip, true);
+    this.dovus = new Dovus(this.sahne, this.dunya, yoldas, rakip);
+    this.hedef = rakip;
+    this.arayuz.bildir(mesaj ?? `${yoldas.ad}, ${rakip.ad} ile dövüşüyor!`);
+  }
+
+  /** Yırtıcı yaren yaklaşan oyuncunun yoldaşına kendiliğinden saldırır. */
+  private saldirganiKarsila(): void {
+    const saldirgan = this.yaban.saldirganAl();
+    if (!saldirgan || this.dovus || this.atis || this.meydan || this.saldiriMolasi > 0) return;
+    if (!this.yoldas || !dovusebilirMi(this.yoldas.birey)) return;
+    this.dovusBaslat(saldirgan, `${saldirgan.ad} saldırıyor!`);
+  }
+
+  private dovusGuncelle(dt: number): void {
+    const dovus = this.dovus;
+    if (!dovus) return;
+    dovus.duraklatildi = this.atis !== null;
+    dovus.guncelle(dt);
+    for (const olay of dovus.olaylar.splice(0)) this.hasarGoster(olay, dovus);
+    if (dovus.bitti) {
+      this.dovusBitti(dovus);
+    } else if (Math.hypot(dovus.bizim.x - this.egitmen.x, dovus.bizim.z - this.egitmen.z) > AYRILMA_MESAFESI) {
+      this.geriCagir("çok uzaklaştın");
+    }
+  }
+
+  private dovusBitti(dovus: Dovus): void {
+    const { bizim, rakip } = dovus;
+    this.dovus = null;
+    this.saldiriMolasi = SALDIRI_MOLASI;
+    if (this.meydan) {
+      this.meydanDovusuBitti(dovus);
+      return;
+    }
+    if (dovus.kazanan === bizim) {
+      const kazanc = this.deneyimVer(bizim.birey, dovusDeneyimi(rakip.birey.seviye, "kazandi"));
+      this.yaban.cikar(rakip, false);
+      this.hedef = null;
+      bizim.takibeDon();
+      this.arayuz.bildir(`${rakip.ad} bayıldı. ${kazanc}`);
+    } else {
+      // Yenilen yaren dinlenmeye çekilir; yenilmek de biraz deneyim kazandırır.
+      this.deneyimVer(bizim.birey, dovusDeneyimi(rakip.birey.seviye, "kaybetti"));
+      this.yaban.mesgulYap(rakip, false);
+      this.yoldasiGonder(BAYGIN_KALMA);
+      const baska = this.koleksiyon.siradaki();
+      this.arayuz.bildir(
+        baska
+          ? `${bizim.ad} bayıldı! Tab ile ${yarenAdi(baska)} gelsin`
+          : `${bizim.ad} bayıldı ve dinlenmeye çekildi`,
+      );
+    }
+  }
+
+  /** Dövüşü keser, yoldaşı geri çağırır. */
+  private geriCagir(neden: string): void {
+    const dovus = this.dovus;
+    if (!dovus) return;
+    if (this.meydan) {
+      this.meydandanCik(`${this.meydan.sahne.arena.ad}: meydan okumadan çekildin`);
+      return;
+    }
+    dovus.kes();
+    this.dovus = null;
+    this.saldiriMolasi = SALDIRI_MOLASI;
+    this.yaban.mesgulYap(dovus.rakip, false);
+    dovus.bizim.takibeDon();
+    this.arayuz.bildir(`${dovus.bizim.ad} geri döndü: ${neden}`);
+  }
+
+  // -------------------------------------------------------------------------
+  // Obalar ve arenalar
+  // -------------------------------------------------------------------------
+
+  /** Oyuncu bir obada ya da Usta Ocağı'nın yanında mı; buralarda yarenler çabuk dinlenir. */
+  private ocakBasinda(): boolean {
+    const { x, z } = this.egitmen;
+    return obadaMi(x, z) || Math.hypot(x - BASLANGIC.x, z - BASLANGIC.z) < OCAK_YARICAPI;
+  }
+
+  /** Yakındaki kişi için "E" ipucunu gösterir; basılınca onunla konuşur. */
+  private kisilerleKonus(): void {
+    // Yoldaş seçilene kadar "E", Usta Ocağı'ndaki tanışma içindir.
+    if (this.koleksiyon.sayi === 0) return;
+    const mesgul = this.dovus !== null || this.atis !== null || this.meydan !== null;
+    const yakin = mesgul ? null : this.halk.yakindaki(this.egitmen);
+    this.arayuz.etkilesimGoster(yakin ? `${yakin.kisi.ad} ile konuş` : null);
+    if (!yakin || !this.girdi.basildiMi("KeyE")) return;
+
+    // Pencere açıkken düğmelere tıklanabilsin diye fare serbest bırakılır.
+    if (this.girdi.kilitli) document.exitPointerLock();
+    this.arayuz.etkilesimGoster(null);
+    if (yakin.tur === "sakin") this.sakinleKonus(yakin.sakin);
+    else this.bekciyleKonus(yakin.sahne);
+  }
+
+  /** Ev sahibi ilk karşılaşmada armağanını verir, sonrakilerde öğüt verir. */
+  private sakinleKonus(sakin: ObaSakini): void {
+    const { oba } = sakin;
+    const kisi = oba.evSahibi;
+    const ilk = !sakin.hediyeVerildi;
+    const satirlar: Array<readonly [string, string]> = [["Ocak başı", "Obada yarenlerin daha çabuk dinlenir"]];
+    if (ilk) {
+      sakin.hediyeVerildi = true;
+      this.koleksiyon.odulAl(kisi.hediye);
+      satirlar.unshift(["Armağan", odulYazisi(kisi.hediye)]);
+    }
+    this.arayuz.konusmaAc(
+      { ust: oba.ad, baslik: kisi.ad, metin: ilk ? kisi.selam : kisi.ipucu, satirlar, onay: null },
+      { kapat: () => this.girdi.kilitIste() },
+    );
+  }
+
+  /** Bekçi arenanın şartını, rakiplerini ve ödülünü söyler; şart tutuyorsa meydan okunabilir. */
+  private bekciyleKonus(sahne: ArenaSahnesi): void {
+    const { arena } = sahne;
+    const durum = girisDurumu(arena.gerekenYaren, this.koleksiyon.sayi, this.koleksiyon.dovusebilenSayisi);
+    let metin = arena.bekci.selam;
+    if (durum.neden === "yarenAz") {
+      metin = `Meydana çıkmak için ${arena.gerekenYaren} yarenin olmalı. ${durum.eksik} yaren daha yakala, sonra gel.`;
+    } else if (durum.neden === "dovusecekYok") {
+      metin = "Yarenlerinin hepsi yorgun. Dinlensinler, sonra gel.";
+    } else if (sahne.kazanma > 0) {
+      metin = "Yine mi sen? Yarenlerim dinlendi; bir daha deneyebilirsin.";
+    }
+    this.arayuz.konusmaAc(
+      {
+        ust: arena.ad,
+        baslik: arena.bekci.ad,
+        metin,
+        satirlar: [
+          ["Giriş şartı", `${arena.gerekenYaren} yaren (sende ${this.koleksiyon.sayi})`],
+          ["Rakipler", arena.kadro.map((uye) => `${yarenAdi(uye)} Sv ${uye.seviye}`).join(" · ")],
+          ["Ödül", odulYazisi(arenaOdulu(arena, sahne.kazanma))],
+        ],
+        onay: durum.girebilir ? "Meydan oku" : null,
+      },
+      {
+        onay: () => {
+          this.girdi.kilitIste();
+          this.meydanBaslat(sahne);
+        },
+        kapat: () => this.girdi.kilitIste(),
+      },
+    );
+  }
+
+  private meydanBaslat(sahne: ArenaSahnesi): void {
+    const { arena } = sahne;
+    this.halk.kadroyuTopla(sahne);
+    this.meydan = { sahne, sira: 0, ara: 1.2 };
+    this.yoldasiMeydanaAl();
+    this.arayuz.bildir(`${arena.ad}: ilk rakip ${sahne.kadro[0]!.ad}!`);
+  }
+
+  /** Yoldaş çitin dışında kaldıysa eğitmenin yanına, meydanın içine gelir. */
+  private yoldasiMeydanaAl(): void {
+    const meydan = this.meydan;
+    const yoldas = this.yoldas;
+    if (!meydan || !yoldas) return;
+    const { arena } = meydan.sahne;
+    if (Math.hypot(yoldas.x - arena.x, yoldas.z - arena.z) < ARENA_YARICAPI - 1) return;
+    const dx = arena.x - this.egitmen.x;
+    const dz = arena.z - this.egitmen.z;
+    const boy = Math.hypot(dx, dz) || 1;
+    yoldas.isinla(this.egitmen.x + (dx / boy) * 1.4, this.egitmen.z + (dz / boy) * 1.4);
+  }
+
+  /** Meydan okuma sürerken sıradaki dövüşü başlatır; eğitmen uzaklaşırsa meydan okumayı bitirir. */
+  private meydanGuncelle(dt: number): void {
+    const meydan = this.meydan;
+    if (!meydan) return;
+    const { arena } = meydan.sahne;
+    if (Math.hypot(this.egitmen.x - arena.x, this.egitmen.z - arena.z) > ARENA_YARICAPI + ARENADAN_AYRILMA) {
+      this.meydandanCik(`${arena.ad}: arenadan ayrıldın, meydan okuma bitti`);
+      return;
+    }
+    if (this.dovus || this.atis) return;
+    meydan.ara -= dt;
+    if (meydan.ara > 0) return;
+
+    const yoldas = this.yoldas;
+    if (yoldas && dovusebilirMi(yoldas.birey)) {
+      // Yeni çağrılan yoldaş büyümesini bitirince dövüşe girer.
+      if (this.buyuyenler.includes(yoldas)) return;
+      this.yoldasiMeydanaAl();
+      this.dovusBaslat(meydan.sahne.kadro[meydan.sira]!);
+    } else if (this.gidenler.length === 0 && this.koleksiyon.dovusebilenSayisi === 0) {
+      this.meydandanCik(`${arena.ad}: yarenlerin tükendi. Dinlenip yeniden dene`);
+    }
+  }
+
+  private meydanDovusuBitti(dovus: Dovus): void {
+    const meydan = this.meydan;
+    if (!meydan) return;
+    const { bizim, rakip } = dovus;
+    const { arena, kadro } = meydan.sahne;
+    const kazandi = dovus.kazanan === bizim;
+    const kazanc = this.deneyimVer(bizim.birey, dovusDeneyimi(rakip.birey.seviye, kazandi ? "kazandi" : "kaybetti"));
+    this.hedef = null;
+    meydan.ara = DOVUS_ARASI;
+    if (kazandi) {
+      bizim.takibeDon();
+      meydan.sira += 1;
+    } else {
+      this.yoldasiGonder(BAYGIN_KALMA);
+    }
+
+    const durum = meydanDurumu(kazandi, kadro.length - meydan.sira, this.koleksiyon.dovusebilenSayisi);
+    if (durum === "siradaki") {
+      this.arayuz.bildir(`${rakip.ad} yenildi. Sıradaki rakip: ${kadro[meydan.sira]!.ad}`);
+    } else if (durum === "kazanildi") {
+      const odul = arenaOdulu(arena, meydan.sahne.kazanma);
+      this.koleksiyon.odulAl(odul);
+      meydan.sahne.kazanma += 1;
+      meydan.sahne.toparlanma = KADRO_TOPARLANMASI * 2;
+      this.meydan = null;
+      const orta = bizim.govdeOrtasi;
+      patlama(this.sahne, orta.x, orta.y + 0.6, orta.z, [1, 0.86, 0.35], 60, 1.6);
+      this.arayuz.bildir(`${arena.ad} senin! Ödül: ${odulYazisi(odul)}. ${kazanc}`);
+    } else if (durum === "yarenBekleniyor") {
+      const baska = this.koleksiyon.siradaki();
+      this.arayuz.bildir(`${bizim.ad} bayıldı! Tab ile ${baska ? yarenAdi(baska) : "sıradaki yaren"} gelsin`);
+    } else {
+      this.meydandanCik(`${arena.ad}: yarenlerin tükendi. Dinlenip yeniden dene`);
+    }
+  }
+
+  /** Meydan okumayı kazanmadan bitirir; arena yarenleri toparlanır. */
+  private meydandanCik(mesaj: string): void {
+    const meydan = this.meydan;
+    if (!meydan) return;
+    this.meydan = null;
+    const dovus = this.dovus;
+    if (dovus) {
+      dovus.kes();
+      this.dovus = null;
+      dovus.bizim.takibeDon();
+    }
+    this.hedef = null;
+    this.saldiriMolasi = SALDIRI_MOLASI;
+    meydan.sahne.toparlanma = KADRO_TOPARLANMASI;
+    this.arayuz.bildir(mesaj);
+  }
+
+  /** Görev satırı: oyuncuyu sıradaki arenaya, yareni yetmiyorsa yakalamaya yönlendirir. */
+  private gorevMetni(): string {
+    const siradaki = this.halk.siradakiArena();
+    if (!siradaki) return "Bütün arenalar senin! Çayırova'yı dilediğince gez";
+    const { arena } = siradaki;
+    if (this.meydan) return `${this.meydan.sahne.arena.ad}: rakiplerin hepsini yen`;
+    const eksik = arena.gerekenYaren - this.koleksiyon.sayi;
+    if (eksik > 0) {
+      return this.koleksiyon.kristal > 0
+        ? `${arena.ad} için ${eksik} yaren daha yakala: önce zayıflat (F), sonra kristal at (Q)`
+        : `${arena.ad} için ${eksik} yaren daha gerek: obalardan ya da arenalardan Yuva Kristali kazan`;
+    }
+    const dx = arena.x - this.egitmen.x;
+    const dz = arena.z - this.egitmen.z;
+    const uzaklik = Math.hypot(dx, dz);
+    if (uzaklik < ARENA_YARICAPI + 4) return `${arena.ad}: bekçiyle konuş ve meydan oku`;
+    const aci = Math.atan2(dx, dz) - this.kamera.sapma;
+    const dilim = ((Math.round(aci / (Math.PI / 4)) % 8) + 8) % 8;
+    return `${arena.ad}'nda meydan oku  ${YON_OKLARI[dilim]} ${Math.round(uzaklik / 5) * 5} m`;
+  }
+
+  /** Yarene deneyim verir; bildirimde gösterilecek kısa özeti döndürür. */
+  private deneyimVer(birey: YarenBireyi, miktar: number): string {
+    const ad = yarenAdi(birey);
+    const oncekiKademe = kademeSirasi(birey.tur, birey.seviye);
+    const atlanan = deneyimEkle(birey, miktar);
+    if (atlanan === 0) return `${ad} +${miktar} deneyim`;
+    const evrildi = kademeSirasi(birey.tur, birey.seviye) > oncekiKademe;
+    if (this.yoldas?.birey === birey) {
+      // Evrilen yaren ışıklar içinde büyür; boyunu yaren kendi ağır ağır alır.
+      const orta = this.yoldas.govdeOrtasi;
+      if (evrildi) patlama(this.sahne, orta.x, orta.y + 0.4, orta.z, [0.62, 0.95, 1], 110, 2.2);
+      patlama(this.sahne, orta.x, orta.y + 0.3, orta.z, [1, 0.86, 0.35], 40, 1.3);
+    }
+    if (evrildi) return `${ad} evrildi: artık ${yarenAdi(birey)}! Boyu büyüdü, gücü arttı`;
+    return `${ad} ${birey.seviye}. seviyeye çıktı!`;
+  }
+
+  private hasarGoster(olay: HasarOlayi, dovus: Dovus): void {
+    const orta = olay.hedef.govdeOrtasi;
+    const nokta = this.ekranaCevir(orta.x, orta.y + olay.hedef.tur.gorunum.boy * 0.5, orta.z);
+    if (!nokta) return;
+    if (olay.hedef === dovus.bizim) this.arayuz.sayiGoster(nokta.x, nokta.y, `-${olay.miktar}`, "bize");
+    else if (olay.carpan > 1) this.arayuz.sayiGoster(nokta.x, nokta.y, `${olay.miktar} etkili!`, "etkili");
+    else if (olay.carpan < 1) this.arayuz.sayiGoster(nokta.x, nokta.y, `${olay.miktar} zayıf`, "zayif");
+    else this.arayuz.sayiGoster(nokta.x, nokta.y, String(olay.miktar), "hasar");
+  }
+
+  private ekranaCevir(x: number, y: number, z: number): { x: number; y: number } | null {
+    const motor = this.sahne.getEngine();
+    const genislik = motor.getRenderWidth();
+    const yukseklik = motor.getRenderHeight();
+    const nokta = Vector3.Project(
+      new Vector3(x, y, z),
+      Matrix.IdentityReadOnly,
+      this.sahne.getTransformMatrix(),
+      this.kamera.kamera.viewport.toGlobal(genislik, yukseklik),
+    );
+    if (nokta.z < 0 || nokta.z > 1) return null;
+    const tuval = this.arayuz.tuval;
+    return { x: (nokta.x / genislik) * tuval.clientWidth, y: (nokta.y / yukseklik) * tuval.clientHeight };
+  }
+
+  // -------------------------------------------------------------------------
+  // Yuva Kristali
+  // -------------------------------------------------------------------------
+
+  /** Kristalin eğitmenin elinden çıktığı ve geri döndüğü nokta. */
+  private elKonumu(): { x: number; y: number; z: number } {
+    const konum = this.egitmen.konum;
+    return {
+      x: konum.x + Math.sin(this.egitmen.yon) * 0.35,
+      y: konum.y + 1.25,
+      z: konum.z + Math.cos(this.egitmen.yon) * 0.35,
+    };
+  }
+
+  private kristalAt(): void {
+    if (this.atis) return;
+    const hedef = this.hedef;
+    if (!hedef) {
+      this.arayuz.bildir("Kristali atmak için bir yarene bak");
+      return;
+    }
+    if (this.koleksiyon.kristal <= 0) {
+      this.arayuz.bildir("Yuva Kristalin kalmadı; arenalardan kazanabilirsin");
+      return;
+    }
+    if (!this.yaban.yarenler.includes(hedef)) {
+      this.arayuz.bildir("Bu yarenin zaten bir eğitmeni var");
+      return;
+    }
+    const mizac = hedef.tur.mizac;
+    const oran = canOrani(hedef.birey);
+    const olasilik = yakalamaOlasiligi({
+      canOrani: oran,
+      seviye: hedef.birey.seviye,
+      yoldasSeviyesi: this.koleksiyon.yoldas?.seviye ?? 1,
+      mizac,
+    });
+    this.yaban.mesgulYap(hedef, true);
+    // Eğitmen attığı yöne döner.
+    this.egitmen.yon = Math.atan2(hedef.x - this.egitmen.x, hedef.z - this.egitmen.z);
+    this.atis = new KristalAtisi(this.sahne, this.dunya, this.elKonumu(), hedef, Math.random() < olasilik, () =>
+      this.elKonumu(),
+    );
+    this.atisIslendi = false;
+  }
+
+  private atisGuncelle(dt: number): void {
+    const atis = this.atis;
+    if (!atis) return;
+    atis.guncelle(dt);
+    if (atis.sonuc && !this.atisIslendi) {
+      this.atisIslendi = true;
+      if (atis.sonuc === "tuttu") this.yakalandi(atis.hedef);
+      else this.kristaldenCikti(atis.hedef);
+    }
+    if (atis.bitti) this.atis = null;
+  }
+
+  private yakalandi(yaren: Yaren): void {
+    this.koleksiyon.kristalHarca();
+    let ek = "";
+    const dovus = this.dovus;
+    if (dovus && dovus.rakip === yaren) {
+      dovus.kes();
+      this.dovus = null;
+      this.saldiriMolasi = SALDIRI_MOLASI;
+      dovus.bizim.takibeDon();
+      ek = ` ${this.deneyimVer(dovus.bizim.birey, dovusDeneyimi(yaren.birey.seviye, "yakaladi"))}`;
+    }
+    this.yaban.cikar(yaren, true);
+    this.koleksiyon.ekle(yaren.birey);
+    this.hedef = null;
+    this.arayuz.bildir(`${yaren.ad} koleksiyonuna katıldı!${ek}`);
+  }
+
+  private kristaldenCikti(yaren: Yaren): void {
+    const kirdi = kristaliKirarMi(yaren.tur.mizac, canOrani(yaren.birey));
+    const cikis = kirdi ? `${yaren.ad} kristali yarıp çıktı` : `${yaren.ad} kristalden çıktı`;
+    this.arayuz.bildir(kirdi ? `${cikis}! Önce zayıflat` : `${cikis}; biraz daha zayıflat`);
+    if (this.dovus) return;
+    this.yaban.mesgulYap(yaren, false);
+    // Dövüşsüz denemede yaren ya kaçar ya da karşılık verir.
+    const karsilikVerir = yaren.tur.mizac === "yirtici" || yaren.tur.mizac === "inatci";
+    if (karsilikVerir && this.yoldas && dovusebilirMi(this.yoldas.birey)) {
+      // Atış bitmeden yeni dövüş başlamasın diye atış hemen kapatılır.
+      this.atis?.kes();
+      this.atis = null;
+      this.dovusBaslat(yaren, `${cikis} ve saldırıyor! Önce zayıflat`);
+    } else {
+      this.yaban.urkut(yaren, this.egitmen);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Yoldaş ve koleksiyon
+  // -------------------------------------------------------------------------
+
+  /** Yoldaşın görünen yarenini kristaline gönderir. */
+  private yoldasiGonder(bekleme: number): void {
+    const yaren = this.yoldas;
+    if (!yaren) return;
+    this.yoldas = null;
+    const buyuyen = this.buyuyenler.indexOf(yaren);
+    if (buyuyen >= 0) this.buyuyenler.splice(buyuyen, 1);
+    this.gidenler.push({ yaren, bekleme, kuculme: KUCULME_SURESI });
+  }
+
+  /** Koleksiyondaki yoldaşı eğitmenin yanında belirtir. */
+  private yoldasiCikar(birey: YarenBireyi): Yaren {
+    const tur = YAREN_TURLERI[birey.tur];
+    const aci = this.egitmen.yon + 1.3;
+    const yer = this.dunya.engeller.cozumle(
+      this.egitmen.x + Math.sin(aci) * 1.2,
+      this.egitmen.z + Math.cos(aci) * 1.2,
+      tur.gorunum.yaricap,
+    );
+    const yaren = new Yaren(this.sahne, this.dunya, tur, yer.x, yer.z, this.egitmen.yon, 0, { birey });
+    yaren.takibeDon();
+    yaren.buyukluk = 0;
+    this.buyuyenler.push(yaren);
+    const orta = yaren.govdeOrtasi;
+    patlama(this.sahne, orta.x, orta.y, orta.z, [0.42, 0.93, 0.86], 22);
+    this.yoldas = yaren;
+    return yaren;
+  }
+
+  /** Dinlenmesi biten yoldaş kendiliğinden eğitmenin yanına döner. */
+  private yoldasiGeriGetir(): void {
+    if (this.yoldas || this.gidenler.length > 0) return;
+    const birey = this.koleksiyon.yoldas;
+    if (!birey || !dovusebilirMi(birey)) return;
+    this.yoldasiCikar(birey);
+    this.arayuz.bildir(`${yarenAdi(birey)} dinlendi ve yanına döndü`);
+  }
+
+  private siradakiniCagir(): void {
+    const siradaki = this.koleksiyon.siradaki();
+    if (!siradaki) {
+      this.arayuz.bildir(
+        this.koleksiyon.sayi < 2 ? "Koleksiyonunda başka yaren yok" : "Öbür yarenlerin dinleniyor",
+      );
+      return;
+    }
+    this.yoldasDegistir(siradaki.no);
+  }
+
+  /** Verilen yareni yoldaş yapar; dövüş sürüyorsa dövüşe o devam eder. */
+  private yoldasDegistir(no: number): void {
+    const onceki = this.koleksiyon.yoldas;
+    if (onceki?.no === no && this.yoldas) return;
+    if (this.atis) return;
+    const birey = this.koleksiyon.bul(no);
+    if (!birey) return;
+    if (!this.koleksiyon.yoldasYap(no)) {
+      this.arayuz.bildir(`${yarenAdi(birey)} dinleniyor`);
+      return;
+    }
+    const rakip = this.dovus?.rakip ?? null;
+    if (this.dovus) {
+      this.dovus.kes();
+      this.dovus = null;
+    }
+    this.yoldasiGonder(0);
+    const yaren = this.yoldasiCikar(birey);
+    if (rakip && !rakip.baygin) this.dovus = new Dovus(this.sahne, this.dunya, yaren, rakip);
+    if (this.meydan) this.meydan.ara = Math.min(this.meydan.ara, 0.6);
+    this.arayuz.bildir(`${yaren.ad} yanında!`);
+    if (this.arayuz.koleksiyonAcik) this.koleksiyonuYenile();
+  }
+
+  private sifaVer(no: number): void {
+    const birey = this.koleksiyon.bul(no);
+    if (!birey) return;
+    if (this.koleksiyon.sifa <= 0) {
+      this.arayuz.bildir("Şifa meyven yok; arenalardan ve obalardan kazanabilirsin");
+      return;
+    }
+    if (this.dovus?.bizim.birey === birey) {
+      this.arayuz.bildir("Dövüş sırasında eşya kullanılmaz");
+      return;
+    }
+    const ad = yarenAdi(birey);
+    this.arayuz.bildir(this.koleksiyon.sifaKullan(no) ? `${ad} şifa meyvesini yedi, canı doldu` : `${ad} zaten sağlıklı`);
+    if (this.arayuz.koleksiyonAcik) this.koleksiyonuYenile();
+  }
+
+  private koleksiyonuAc(): void {
+    if (this.girdi.kilitli) document.exitPointerLock();
+    this.koleksiyonuYenile();
+  }
+
+  private koleksiyonuYenile(): void {
+    this.pencereSayaci = PENCERE_YENILEME;
+    const koleksiyon = this.koleksiyon;
+    const yoldasNo = koleksiyon.yoldas?.no ?? null;
+    const satirlar: KoleksiyonSatiri[] = koleksiyon.yarenler.map((birey) => {
+      const tur = YAREN_TURLERI[birey.tur];
+      const dinleniyor = birey.dinlenme > 0;
+      const yarali = birey.can < azamiCan(birey);
+      return {
+        no: birey.no,
+        ad: yarenAdi(birey),
+        seviye: birey.seviye,
+        elementRengi: ELEMENTLER[tur.element].renk,
+        canOrani: canOrani(birey),
+        durum: dinleniyor ? `Dinleniyor ${sureYaz(birey.dinlenme)}` : birey.no === yoldasNo ? "Yoldaş" : "Kristalinde",
+        yoldas: birey.no === yoldasNo,
+        secilebilir: !dinleniyor,
+        sifaVerilebilir: koleksiyon.sifa > 0 && (dinleniyor || yarali) && this.dovus?.bizim.birey !== birey,
+      };
+    });
+    const ozet = `${koleksiyon.sayi} yaren · ${koleksiyon.kristal} Yuva Kristali · ${koleksiyon.sifa} şifa meyvesi`;
+    this.arayuz.koleksiyonAc(ozet, satirlar, {
+      sec: (no) => this.yoldasDegistir(no),
+      sifa: (no) => this.sifaVer(no),
+    });
+  }
+
+  /** Belirirken büyüyen ve kristaline dönerken küçülen yarenleri ilerletir. */
+  private gecisleriGuncelle(dt: number): void {
+    for (let i = this.buyuyenler.length - 1; i >= 0; i--) {
+      const yaren = this.buyuyenler[i]!;
+      yaren.buyukluk = Math.min(1, yaren.buyukluk + dt / BUYUME_SURESI);
+      if (yaren.buyukluk >= 1) this.buyuyenler.splice(i, 1);
+    }
+    for (let i = this.gidenler.length - 1; i >= 0; i--) {
+      const giden = this.gidenler[i]!;
+      giden.yaren.guncelle(dt, this.egitmen);
+      if (giden.bekleme > 0) {
+        giden.bekleme -= dt;
+        continue;
+      }
+      giden.kuculme -= dt;
+      giden.yaren.buyukluk = Math.max(0, giden.kuculme / KUCULME_SURESI);
+      if (giden.kuculme <= 0) {
+        giden.yaren.kaldir();
+        this.gidenler.splice(i, 1);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Arayüz
+  // -------------------------------------------------------------------------
+
+  private arayuzGuncelle(oynaniyor: boolean): void {
+    const birey = oynaniyor ? this.koleksiyon.yoldas : null;
+    if (!birey) {
+      this.arayuz.yoldasGoster(null);
+      this.arayuz.hedefGoster(null);
+      this.arayuz.cantaGoster(null);
+      return;
+    }
+    const gorev = this.gorevMetni();
+    if (gorev !== this.sonGorev) {
+      this.sonGorev = gorev;
+      this.arayuz.gorevYaz(gorev);
+    }
+    const tur = YAREN_TURLERI[birey.tur];
+    const azami = azamiCan(birey);
+    const guc = gucAdi(tur.guc.ad, birey.tur, birey.seviye);
+    this.arayuz.yoldasGoster({
+      ad: yarenAdi(birey),
+      seviye: birey.seviye,
+      elementRengi: ELEMENTLER[tur.element].renk,
+      canOrani: birey.can / azami,
+      canYazisi: `${Math.ceil(birey.can)} / ${azami} can`,
+      deneyimOrani: birey.deneyim / gerekenDeneyim(birey.seviye),
+      durum: birey.dinlenme > 0 ? `Dinleniyor ${sureYaz(birey.dinlenme)}` : this.dovus ? "Dövüşte" : "",
+      gucAdi: guc,
+      gucOrani: this.dovus ? this.dovus.gucOrani : 1,
+    });
+    this.arayuz.cantaGoster({
+      kristal: this.koleksiyon.kristal,
+      sifa: this.koleksiyon.sifa,
+      yaren: this.koleksiyon.sayi,
+    });
+
+    const hedef = this.hedef;
+    if (!hedef) {
+      this.arayuz.hedefGoster(null);
+      return;
+    }
+    const mizac = MIZAC_ADI[hedef.tur.mizac];
+    this.arayuz.hedefGoster({
+      ad: hedef.ad,
+      seviye: hedef.birey.seviye,
+      elementRengi: ELEMENTLER[hedef.tur.element].renk,
+      // Çubuk her can puanında değil, gözle görülür adımlarda yenilensin.
+      canOrani: Math.ceil(canOrani(hedef.birey) * 50) / 50,
+      ipucu: this.meydan
+        ? `Arena yareni · 1 — ${guc} · Tab — yaren değiştir · F — çekil`
+        : this.dovus
+          ? `1 — ${guc} · Q — kristal at · F — geri çağır`
+          : `${mizac} · F — yoldaşını sal · Q — kristal at`,
+    });
+  }
+}

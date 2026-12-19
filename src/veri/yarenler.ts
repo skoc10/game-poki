@@ -1,83 +1,19 @@
-import type { ElementKimligi } from "./elementler";
+import { bacaklar, cift, yarim, type Parca, type YarenKimligi, type YarenTuru } from "./yarenTuru";
+import { YABANIL_YARENLER } from "./yabanilYarenler";
 
-export type Sekil = "kure" | "kutu" | "silindir" | "koni";
-
-/** Yarenin hareket eden bölümleri. Bacaklar ve kuyruk gövdeye bağlıdır. */
-export type EklemAdi = "govde" | "bas" | "kuyruk" | "onSol" | "onSag" | "arkaSol" | "arkaSag" | "ozel";
-
-type Uclu = readonly [number, number, number];
-
-/** Yarenin modelini oluşturan tek bir geometrik parça. */
-export interface Parca {
-  sekil: Sekil;
-  /** X, Y, Z boyutları (metre). Silindir ve koninin ekseni Y'dir; koninin ucu +Y'ye bakar. */
-  boyut: Uclu;
-  /** Bağlı olduğu ekleme göre konumu. */
-  konum: Uclu;
-  /** X, Y, Z eksenleri çevresinde dönüş (radyan). */
-  donus?: Uclu;
-  /** Yarenin renk listesindeki ad. */
-  renk: string;
-  /** Bağlı olduğu eklem; verilmezse gövde. */
-  eklem?: EklemAdi;
-  /** Kendi ışığını verir mi (kor, parlayan göz). */
-  isiyan?: boolean;
-  /** Silindir ve koninin kenar sayısı. */
-  kenar?: number;
-}
-
-/** Bir yaren türünün kodla kurulan görünümü. Model +Z yönüne bakar, ayakları yerdedir. */
-export interface YarenGorunumu {
-  renkler: Record<string, Uclu>;
-  /** Eklemlerin konumu. Gövde köke göre, diğerleri gövdeye göre verilir. */
-  eklemler: Partial<Record<EklemAdi, Uclu>> & { govde: Uclu };
-  parcalar: Parca[];
-  /** "ozel" ekleminin kendine özgü hareketi: dönen çark, nabız gibi atan tomurcuk. */
-  ozel?: { hareket: "don" | "nabiz"; eksen: "x" | "y" | "z"; ebeveyn?: EklemAdi };
-  /** Yürürken metre başına adım fazı (radyan); büyüdükçe adımlar sıklaşır. */
-  adimSikligi: number;
-  /** Bacakların en fazla açılma açısı (radyan). */
-  bacakGenligi: number;
-  /** Yürürken gövdenin yükselip alçalma miktarı (metre). */
-  ziplama: number;
-  /** Çarpışma yarıçapı (metre). */
-  yaricap: number;
-  /** Yerden tepesine yüksekliği (metre). */
-  boy: number;
-}
-
-export type YarenKimligi = "korpul" | "carkil" | "tomur";
-
-export interface YarenTuru {
-  kimlik: YarenKimligi;
-  ad: string;
-  element: ElementKimligi;
-  /** Tanışma kartında gösterilen kısa tanıtım. */
-  tanim: string;
-  /** Huyu; tanışma kartında gösterilir. */
-  huy: string;
-  /** İmza gücünün adı; güç sistemi geldiğinde kullanılacak. */
-  imzaGucu: string;
-  gorunum: YarenGorunumu;
-}
-
-const yarim = Math.PI / 2;
-
-/** Dört bacak için aynı parçaları üretir; `parcalar` bacağın eklemine göre verilir. */
-function bacaklar(parcalar: Array<Omit<Parca, "eklem">>): Parca[] {
-  const eklemler: EklemAdi[] = ["onSol", "onSag", "arkaSol", "arkaSag"];
-  return eklemler.flatMap((eklem) => parcalar.map((parca) => ({ ...parca, eklem })));
-}
-
-/** Sağda ve solda birer tane olan parçaları üretir; soldaki X ekseninde aynalanır. */
-function cift(parca: Parca): Parca[] {
-  const [x, y, z] = parca.konum;
-  const donus = parca.donus;
-  return [
-    parca,
-    { ...parca, konum: [-x, y, z], donus: donus ? [donus[0], -donus[1], -donus[2]] : undefined },
-  ];
-}
+export type {
+  Dolasma,
+  EklemAdi,
+  GucEfekti,
+  GucTanimi,
+  Mizac,
+  Parca,
+  Sekil,
+  TemelOzellikler,
+  YarenGorunumu,
+  YarenKimligi,
+  YarenTuru,
+} from "./yarenTuru";
 
 // ---------------------------------------------------------------------------
 // Korpul: sırtı kor pullarla kaplı, yere yakın, sivri burunlu bir Kor yareni.
@@ -88,7 +24,16 @@ const KORPUL: YarenTuru = {
   element: "kor",
   tanim: "Sırtındaki pullar kor gibi yanar. Tehlike sezince top olup yuvarlanır.",
   huy: "İnatçı ama bir kez güvendi mi yanından ayrılmaz.",
-  imzaGucu: "Kor Yuvarlağı",
+  mizac: "baslangic",
+  dolasma: "tekil",
+  temel: { can: 66, saldiri: 10, savunma: 11, hiz: 8 },
+  guc: {
+    ad: "Kor Yuvarlağı",
+    guc: 15,
+    bekleme: 5,
+    menzil: 11,
+    efekt: { bicim: "top", renk: [1, 0.5, 0.14], iz: [1, 0.78, 0.25] },
+  },
   gorunum: {
     renkler: {
       govde: [0.3, 0.22, 0.2],
@@ -165,7 +110,16 @@ const CARKIL: YarenTuru = {
   element: "dalga",
   tanim: "Kuyruğundaki çarkı döndürerek suyu yönlendirir. Çark ne kadar hızlı dönerse o kadar keyiflidir.",
   huy: "Meraklı ve oyuncu; durduğu yerde duramaz.",
-  imzaGucu: "Su Çarkı",
+  mizac: "baslangic",
+  dolasma: "tekil",
+  temel: { can: 62, saldiri: 10, savunma: 9, hiz: 10 },
+  guc: {
+    ad: "Su Çarkı",
+    guc: 15,
+    bekleme: 5,
+    menzil: 12,
+    efekt: { bicim: "cark", renk: [0.3, 0.66, 0.95], iz: [0.8, 0.93, 1] },
+  },
   gorunum: {
     renkler: {
       govde: [0.24, 0.56, 0.86],
@@ -226,7 +180,16 @@ const TOMUR: YarenTuru = {
   element: "filiz",
   tanim: "Sırtındaki tomurcuk güneşte büyür, gece kapanır. Tehlikede kökleriyle yere tutunur.",
   huy: "Sakin ve sabırlı; acele etmez ama geri de adım atmaz.",
-  imzaGucu: "Filiz Kamçısı",
+  mizac: "baslangic",
+  dolasma: "tekil",
+  temel: { can: 68, saldiri: 9, savunma: 10, hiz: 8 },
+  guc: {
+    ad: "Filiz Oku",
+    guc: 15,
+    bekleme: 5,
+    menzil: 11,
+    efekt: { bicim: "diken", renk: [0.42, 0.74, 0.28], iz: [0.8, 0.95, 0.5] },
+  },
   gorunum: {
     renkler: {
       govde: [0.85, 0.7, 0.46],
@@ -283,6 +246,7 @@ export const YAREN_TURLERI: Record<YarenKimligi, YarenTuru> = {
   korpul: KORPUL,
   carkil: CARKIL,
   tomur: TOMUR,
+  ...YABANIL_YARENLER,
 };
 
 /** Usta Ocağı'nda oyuncuyu bekleyen üç yaren; minderlerdeki sırayla. */

@@ -8,10 +8,14 @@ import {
 } from "@babylonjs/core";
 import { ARAZI_BOYUTU, Arazi, SU_SEVIYESI } from "./arazi";
 import { araziAgiOlustur } from "./araziAgi";
-import { bitkiOrtusuOlustur } from "./bitkiOrtusu";
+import { bitkiOrnekleri } from "./bitkiOrtusu";
 import { EngelIzgarasi } from "./carpisma";
+import { dekorEngelleri, dekorOrnekleri } from "./dekorDuzeni";
 import { gokyuzuOlustur, isiklariKur } from "./gokyuzu";
+import type { ModelKutuphanesi } from "./modelKutuphanesi";
+import { modelleriDiz } from "./modelSahnesi";
 import { UstaOcagi } from "./ustaOcagi";
+import { yapiEngelleri, yapiOrnekleri } from "./yapiDuzeni";
 import { ENGEL_YARICAPI, yerlesimUret, type Yerlesim } from "./yerlesim";
 
 function suOlustur(sahne: Scene): Mesh {
@@ -27,7 +31,7 @@ function suOlustur(sahne: Scene): Mesh {
   return su;
 }
 
-/** Deneme alanı: arazi, su, gökyüzü, ışıklar, bitki örtüsü ve engeller. */
+/** Deneme alanı: arazi, su, gökyüzü, ışıklar, bitki örtüsü, süsler ve engeller. */
 export class Dunya {
   readonly arazi = new Arazi();
   readonly engeller = new EngelIzgarasi();
@@ -35,9 +39,14 @@ export class Dunya {
   readonly yerlesimler: Yerlesim[];
   readonly ustaOcagi: UstaOcagi;
   private readonly su: Mesh;
+  /** Su yüzeyinde duran, suyla birlikte dalgalanan modeller: nilüferler, kano. */
+  private readonly yuzenler: Mesh[];
 
-  /** Sahnenin etkin kamerası bu kurucudan önce oluşturulmuş olmalıdır. */
-  constructor(sahne: Scene) {
+  /**
+   * Sahnenin etkin kamerası bu kurucudan önce oluşturulmuş olmalıdır.
+   * @param modeller Önceden indirilmiş çevre modelleri.
+   */
+  constructor(sahne: Scene, modeller: ModelKutuphanesi) {
     gokyuzuOlustur(sahne);
     this.golgeler = isiklariKur(sahne);
     araziAgiOlustur(sahne, this.arazi);
@@ -45,11 +54,27 @@ export class Dunya {
     this.ustaOcagi = new UstaOcagi(sahne, this.arazi, this.engeller, this.golgeler);
 
     this.yerlesimler = yerlesimUret(this.arazi);
-    bitkiOrtusuOlustur(sahne, this.yerlesimler, this.golgeler);
+    const dekor = dekorOrnekleri(this.arazi);
+    const sudakiler = this.yerlesimler.filter((yer) => yer.tur === "nilufer");
+    const karadakiler = this.yerlesimler.filter((yer) => yer.tur !== "nilufer");
+    modelleriDiz(
+      sahne,
+      modeller,
+      [...bitkiOrnekleri(karadakiler), ...dekor.karada, ...yapiOrnekleri(this.arazi)],
+      this.golgeler,
+    );
+    this.yuzenler = modelleriDiz(sahne, modeller, [...bitkiOrnekleri(sudakiler), ...dekor.suda], this.golgeler);
+
     for (const yer of this.yerlesimler) {
       const r = ENGEL_YARICAPI[yer.tur] * yer.olcek;
       if (r > 0) this.engeller.ekle({ x: yer.x, z: yer.z, r });
     }
+    const dekorunEngelleri = dekorEngelleri();
+    for (const daire of dekorunEngelleri.daireler) this.engeller.ekle(daire);
+    for (const kutu of dekorunEngelleri.kutular) this.engeller.kutuEkle(kutu);
+    const yapilarinEngelleri = yapiEngelleri();
+    for (const daire of yapilarinEngelleri.daireler) this.engeller.ekle(daire);
+    for (const kutu of yapilarinEngelleri.kutular) this.engeller.kutuEkle(kutu);
   }
 
   /**
@@ -59,7 +84,9 @@ export class Dunya {
    * @param kamera Kameranın konumu.
    */
   guncelle(dt: number, zaman: number, oyuncu: { x: number; z: number }, kamera: { x: number; z: number }): void {
-    this.su.position.y = SU_SEVIYESI + Math.sin(zaman * 0.8) * 0.03;
+    const dalga = Math.sin(zaman * 0.8) * 0.03;
+    this.su.position.y = SU_SEVIYESI + dalga;
+    for (const ag of this.yuzenler) ag.position.y = dalga;
     this.ustaOcagi.guncelle(dt, zaman, oyuncu.x, oyuncu.z, kamera.x, kamera.z);
   }
 }

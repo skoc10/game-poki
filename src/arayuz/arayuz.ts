@@ -16,12 +16,68 @@ export interface YarenKartiBilgisi {
   imzaGucu: string;
 }
 
+/** Ekranın sol altındaki yoldaş panelinde gösterilenler. */
+export interface YoldasBilgisi {
+  ad: string;
+  seviye: number;
+  elementRengi: string;
+  /** Canın azami cana oranı (0..1). */
+  canOrani: number;
+  canYazisi: string;
+  /** Bir sonraki seviyeye ne kadar yaklaşıldığı (0..1). */
+  deneyimOrani: number;
+  /** "Dövüşte", "Dinleniyor 0:32" gibi kısa durum. */
+  durum: string;
+  gucAdi: string;
+  /** İmza gücü ne kadar hazır (0..1). */
+  gucOrani: number;
+}
+
+/** Ekranın üstündeki hedef panelinde gösterilenler. */
+export interface HedefBilgisi {
+  ad: string;
+  seviye: number;
+  elementRengi: string;
+  canOrani: number;
+  ipucu: string;
+}
+
+/** Koleksiyon penceresindeki bir yaren. */
+export interface KoleksiyonSatiri {
+  no: number;
+  ad: string;
+  seviye: number;
+  elementRengi: string;
+  canOrani: number;
+  durum: string;
+  yoldas: boolean;
+  /** Yoldaş yapılabilir mi (dinlenen yaren yapılamaz). */
+  secilebilir: boolean;
+  /** Şifa meyvesi verilebilir mi. */
+  sifaVerilebilir: boolean;
+}
+
+/** Konuşma penceresinin içeriği. */
+export interface KonusmaBilgisi {
+  ust: string;
+  baslik: string;
+  metin: string;
+  /** Başlık ve değer çiftleri: "Giriş şartı" → "2 yaren". */
+  satirlar: ReadonlyArray<readonly [string, string]>;
+  /** Onay düğmesinin yazısı; null ise yalnızca "Kapat" görünür. */
+  onay: string | null;
+}
+
+/** Uçuşan sayının türü: verilen hasar, etkili vuruş, zayıf vuruş, bizim yarenin aldığı hasar. */
+export type SayiTuru = "hasar" | "etkili" | "zayif" | "bize";
+
 /** Bildirimin ekranda kaldığı süre (milisaniye). */
 const BILDIRIM_SURESI = 3600;
 
 /**
  * Oyunun HTML katmanı: açılış ekranı, görev satırı, etkileşim ipucu, tanışma
- * kartı, bildirim, hata ve hata ayıklama panelleri.
+ * kartı, yoldaş ve hedef panelleri, çanta, koleksiyon ve konuşma pencereleri,
+ * bildirim, hata ve hata ayıklama panelleri.
  */
 export class Arayuz {
   readonly tuval = bul<HTMLCanvasElement>("tuval");
@@ -38,9 +94,20 @@ export class Arayuz {
   private readonly hata = bul<HTMLDivElement>("hata");
   private readonly hataMetni = bul<HTMLParagraphElement>("hata-metni");
 
+  private readonly yoldasPaneli = bul<HTMLDivElement>("yoldas");
+  private readonly hedefPaneli = bul<HTMLDivElement>("hedef");
+  private readonly canta = bul<HTMLParagraphElement>("canta");
+  private readonly sayilar = bul<HTMLDivElement>("sayilar");
+  private readonly koleksiyon = bul<HTMLElement>("koleksiyon");
+  private readonly konusma = bul<HTMLElement>("konusma");
+
   private kartIslevleri: { sec: () => void; vazgec: () => void } | null = null;
+  private konusmaIslevleri: { onay?: () => void; kapat: () => void } | null = null;
   private bildirimSayaci: number | undefined;
   private sonEtkilesim: string | null = null;
+  private sonYoldas = "";
+  private sonHedef = "";
+  private sonCanta = "";
 
   constructor() {
     window.addEventListener("keydown", (olay) => {
@@ -57,10 +124,17 @@ export class Arayuz {
     });
     bul<HTMLButtonElement>("yaren-sec").addEventListener("click", () => this.kartiKapat("sec"));
     bul<HTMLButtonElement>("yaren-vazgec").addEventListener("click", () => this.kartiKapat("vazgec"));
+    bul<HTMLButtonElement>("konusma-onay").addEventListener("click", () => this.konusmayiKapat(true));
+    bul<HTMLButtonElement>("konusma-kapat").addEventListener("click", () => this.konusmayiKapat(false));
   }
 
-  /** Oyuncu "Başla" düğmesine basınca çağrılacak işlevi bağlar. */
+  /**
+   * Oyun hazır olunca çağrılır: "Başla" düğmesini açar ve basılınca
+   * çalışacak işlevi bağlar. O zamana kadar düğme "Yükleniyor…" der.
+   */
   baslayinca(islev: () => void): void {
+    this.baslaDugmesi.textContent = "Başla";
+    this.baslaDugmesi.disabled = false;
     this.baslaDugmesi.addEventListener("click", () => {
       this.baslangic.classList.add("gizli");
       islev();
@@ -94,9 +168,190 @@ export class Arayuz {
     this.bildirimSayaci = window.setTimeout(() => this.bildirimKutusu.classList.add("gizli"), BILDIRIM_SURESI);
   }
 
-  /** Tanışma kartı açık mı. */
-  get kartAcik(): boolean {
-    return this.kartIslevleri !== null;
+  /** Oyunu durduran bir pencere açık mı: tanışma kartı, koleksiyon ya da konuşma. */
+  get pencereAcik(): boolean {
+    return this.kartIslevleri !== null || this.koleksiyonAcik || this.konusmaAcik;
+  }
+
+  get koleksiyonAcik(): boolean {
+    return !this.koleksiyon.classList.contains("gizli");
+  }
+
+  get konusmaAcik(): boolean {
+    return this.konusmaIslevleri !== null;
+  }
+
+  /** Yoldaş panelini günceller; null verilirse gizler. Her karede çağrılabilir. */
+  yoldasGoster(bilgi: YoldasBilgisi | null): void {
+    const ozet = bilgi ? JSON.stringify({ ...bilgi, gucOrani: Math.round(bilgi.gucOrani * 50) }) : "";
+    if (ozet === this.sonYoldas) return;
+    this.sonYoldas = ozet;
+    this.yoldasPaneli.classList.toggle("gizli", bilgi === null);
+    if (!bilgi) return;
+    bul("yoldas-adi").textContent = bilgi.ad;
+    bul("yoldas-seviye").textContent = `Sv ${bilgi.seviye}`;
+    bul("yoldas-element").style.background = bilgi.elementRengi;
+    this.cubukAyarla(bul("yoldas-can"), bilgi.canOrani, true);
+    this.cubukAyarla(bul("yoldas-deneyim"), bilgi.deneyimOrani, false);
+    bul("yoldas-can-yazisi").textContent = bilgi.canYazisi;
+    bul("yoldas-durum").textContent = bilgi.durum;
+    bul("guc-adi").textContent = bilgi.gucAdi;
+    this.cubukAyarla(bul("guc-dolgu"), bilgi.gucOrani, false);
+    bul("guc-adi").parentElement?.classList.toggle("hazir-degil", bilgi.gucOrani < 1);
+  }
+
+  /** Hedef panelini günceller; null verilirse gizler. Her karede çağrılabilir. */
+  hedefGoster(bilgi: HedefBilgisi | null): void {
+    const ozet = bilgi ? JSON.stringify(bilgi) : "";
+    if (ozet === this.sonHedef) return;
+    this.sonHedef = ozet;
+    this.hedefPaneli.classList.toggle("gizli", bilgi === null);
+    if (!bilgi) return;
+    bul("hedef-adi").textContent = bilgi.ad;
+    bul("hedef-seviye").textContent = `Sv ${bilgi.seviye}`;
+    bul("hedef-element").style.background = bilgi.elementRengi;
+    this.cubukAyarla(bul("hedef-can"), bilgi.canOrani, true);
+    bul("hedef-ipucu").textContent = bilgi.ipucu;
+  }
+
+  /** Çantadaki eşya sayılarını yazar; null verilirse çantayı gizler. */
+  cantaGoster(icerik: { kristal: number; sifa: number; yaren: number } | null): void {
+    const ozet = icerik ? `${icerik.kristal}/${icerik.sifa}/${icerik.yaren}` : "";
+    if (ozet === this.sonCanta) return;
+    this.sonCanta = ozet;
+    this.canta.classList.toggle("gizli", icerik === null);
+    if (!icerik) return;
+    bul("canta-kristal").textContent = String(icerik.kristal);
+    bul("canta-sifa").textContent = String(icerik.sifa);
+    bul("canta-yaren").textContent = String(icerik.yaren);
+  }
+
+  /** Ekranın verilen noktasında yükselip kaybolan bir sayı ya da kısa yazı gösterir. */
+  sayiGoster(x: number, y: number, metin: string, tur: SayiTuru): void {
+    const eleman = document.createElement("span");
+    eleman.className = `sayi ${tur}`;
+    eleman.textContent = metin;
+    eleman.style.left = `${x}px`;
+    eleman.style.top = `${y}px`;
+    this.sayilar.append(eleman);
+    window.setTimeout(() => eleman.remove(), 950);
+  }
+
+  /**
+   * Koleksiyon penceresini açar ya da içeriğini yeniler.
+   * @param islevler Bir yarene tıklanınca `sec`, şifa düğmesine basılınca `sifa` çağrılır.
+   */
+  koleksiyonAc(
+    ozet: string,
+    satirlar: ReadonlyArray<KoleksiyonSatiri>,
+    islevler: { sec: (no: number) => void; sifa: (no: number) => void },
+  ): void {
+    bul("koleksiyon-ozeti").textContent = ozet;
+    const liste = bul<HTMLOListElement>("koleksiyon-listesi");
+    liste.replaceChildren(
+      ...satirlar.map((satir, sira) => {
+        const madde = document.createElement("li");
+        const dugme = document.createElement("button");
+        dugme.type = "button";
+        dugme.className = `yaren-satiri${satir.yoldas ? " secili" : ""}`;
+        dugme.disabled = !satir.secilebilir;
+        dugme.addEventListener("click", () => islevler.sec(satir.no));
+
+        const siraYazisi = document.createElement("span");
+        siraYazisi.className = "sira";
+        siraYazisi.textContent = String(sira + 1);
+        const kim = document.createElement("span");
+        kim.className = "kim";
+        const renk = document.createElement("span");
+        renk.className = "element-rengi";
+        renk.style.background = satir.elementRengi;
+        const ad = document.createElement("span");
+        ad.textContent = satir.ad;
+        const seviye = document.createElement("span");
+        seviye.className = "seviye";
+        seviye.textContent = `Sv ${satir.seviye}`;
+        kim.append(renk, ad, seviye);
+        const durum = document.createElement("span");
+        durum.className = "durum";
+        durum.textContent = satir.durum;
+        const cubuk = document.createElement("span");
+        cubuk.className = "cubuk";
+        const dolgu = document.createElement("span");
+        dolgu.className = "cubuk-dolgu";
+        this.cubukAyarla(dolgu, satir.canOrani, true);
+        cubuk.append(dolgu);
+        dugme.append(siraYazisi, kim, durum, cubuk);
+        madde.append(dugme);
+
+        if (satir.sifaVerilebilir) {
+          const sifa = document.createElement("button");
+          sifa.type = "button";
+          sifa.className = "ikincil sifa-dugmesi";
+          sifa.textContent = "Şifa ver";
+          sifa.addEventListener("click", () => islevler.sifa(satir.no));
+          madde.append(sifa);
+        }
+        return madde;
+      }),
+    );
+    this.koleksiyon.classList.remove("gizli");
+  }
+
+  koleksiyonKapat(): void {
+    this.koleksiyon.classList.add("gizli");
+  }
+
+  /**
+   * Konuşma penceresini açar. Onay düğmesine basılınca `onay`, pencere
+   * başka yolla kapanınca `kapat` çağrılır.
+   */
+  konusmaAc(bilgi: KonusmaBilgisi, islevler: { onay?: () => void; kapat: () => void }): void {
+    bul("konusma-ust").textContent = bilgi.ust;
+    bul("konusma-basligi").textContent = bilgi.baslik;
+    bul("konusma-metni").textContent = bilgi.metin;
+    bul("konusma-satirlari").replaceChildren(
+      ...bilgi.satirlar.map(([baslik, deger]) => {
+        const satir = document.createElement("div");
+        const dt = document.createElement("dt");
+        dt.textContent = baslik;
+        const dd = document.createElement("dd");
+        dd.textContent = deger;
+        satir.append(dt, dd);
+        return satir;
+      }),
+    );
+    const onay = bul<HTMLButtonElement>("konusma-onay");
+    onay.classList.toggle("gizli", bilgi.onay === null);
+    if (bilgi.onay !== null) {
+      const tus = document.createElement("kbd");
+      tus.textContent = "Enter";
+      onay.replaceChildren(bilgi.onay, " ", tus);
+    }
+    this.konusmaIslevleri = islevler;
+    this.konusma.classList.remove("gizli");
+  }
+
+  /**
+   * Konuşma penceresini kapatır.
+   * @param onayla true ise ve pencerede onay düğmesi varsa `onay`, yoksa `kapat` çağrılır.
+   */
+  konusmayiKapat(onayla: boolean): void {
+    const islevler = this.konusmaIslevleri;
+    if (!islevler) return;
+    this.konusmaIslevleri = null;
+    this.konusma.classList.add("gizli");
+    if (onayla && islevler.onay) islevler.onay();
+    else islevler.kapat();
+  }
+
+  /** Bir çubuğun doluluğunu ayarlar; can çubuklarında azaldıkça renk değişir. */
+  private cubukAyarla(dolgu: HTMLElement, oran: number, canCubugu: boolean): void {
+    const sinirli = Math.min(1, Math.max(0, oran));
+    dolgu.style.transform = `scaleX(${sinirli.toFixed(3)})`;
+    if (canCubugu) {
+      dolgu.classList.toggle("orta", sinirli <= 0.5 && sinirli > 0.22);
+      dolgu.classList.toggle("az", sinirli <= 0.22);
+    }
   }
 
   /**
