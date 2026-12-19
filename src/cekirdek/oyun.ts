@@ -1,12 +1,14 @@
 import { Engine, Scene } from "@babylonjs/core";
 import type { Arayuz } from "../arayuz/arayuz";
 import { Dunya } from "../dunya/dunya";
+import type { ModelKutuphanesi } from "../dunya/modelKutuphanesi";
 import { MINDERLER, MINDER_YUKSEKLIGI, ODA } from "../dunya/ustaOcagiDuzeni";
 import { Egitmen } from "../varliklar/egitmen";
 import { Yaren } from "../varliklar/yaren";
 import { ELEMENTLER } from "../veri/elementler";
 import { BASLANGIC_YARENLERI } from "../veri/yarenler";
 import { Girdi } from "./girdi";
+import { Macera } from "./macera";
 import { aciFarki, yumusatma } from "./matematik";
 import { OYUN_MESAFESI, TakipKamerasi } from "./kamera";
 
@@ -36,10 +38,10 @@ export class Oyun {
   readonly kamera: TakipKamerasi;
   readonly dunya: Dunya;
   readonly egitmen: Egitmen;
-  /** Dünyadaki bütün yarenler. */
+  /** Yabanıl yarenler, dövüş, yakalama ve koleksiyon. */
+  readonly macera: Macera;
+  /** Usta Ocağı'nda minderlerinde bekleyen başlangıç yarenleri. */
   readonly yarenler: Yaren[] = [];
-  /** Oyuncunun seçtiği yaren; seçim yapılana kadar null. */
-  yoldas: Yaren | null = null;
 
   private oynaniyor = false;
   private zaman = 0;
@@ -48,14 +50,19 @@ export class Oyun {
   /** Tanışma kamerası eğitmenin hangi yanından bakıyor: 1 sol, -1 sağ. */
   private tanismaTarafi = 1;
 
-  constructor(private readonly arayuz: Arayuz) {
+  /** @param modeller Önceden indirilmiş çevre modelleri. */
+  constructor(
+    private readonly arayuz: Arayuz,
+    modeller: ModelKutuphanesi,
+  ) {
     const tuval = arayuz.tuval;
     this.motor = new Engine(tuval, true, { stencil: false }, true);
     this.sahne = new Scene(this.motor);
     this.kamera = new TakipKamerasi(this.sahne);
-    this.dunya = new Dunya(this.sahne);
+    this.dunya = new Dunya(this.sahne, modeller);
     this.egitmen = new Egitmen(this.sahne, this.dunya);
     this.girdi = new Girdi(tuval);
+    this.macera = new Macera(this.sahne, this.dunya, arayuz, this.girdi, this.egitmen, this.kamera);
 
     // Başlangıç yarenleri minderlerinde, kapıya dönük bekler.
     BASLANGIC_YARENLERI.forEach((tur, i) => {
@@ -74,6 +81,16 @@ export class Oyun {
     this.motor.runRenderLoop(() => this.kare());
   }
 
+  /** Oyuncunun yanında yürüyen yaren; seçilmediyse ya da dinleniyorsa null. */
+  get yoldas(): Yaren | null {
+    return this.macera.yoldas;
+  }
+
+  /** Oyuncu Usta Ocağı'nda yoldaşını seçti mi. */
+  private get yoldasSecildi(): boolean {
+    return this.macera.koleksiyon.sayi > 0;
+  }
+
   /** Açılış ekranı kapanınca kontrolü oyuncuya verir. */
   basla(): void {
     this.oynaniyor = true;
@@ -82,12 +99,12 @@ export class Oyun {
     this.girdi.etkin = true;
     this.girdi.kilitIste();
     this.arayuz.tuval.focus();
-    this.arayuz.gorevYaz(this.yoldas ? GOREV_YOLA_CIK : GOREV_YOLDAS_SEC);
+    this.arayuz.gorevYaz(this.yoldasSecildi ? GOREV_YOLA_CIK : GOREV_YOLDAS_SEC);
     this.ipucuGuncelle();
   }
 
   private ipucuGuncelle(): void {
-    this.arayuz.ipucuGoster(this.oynaniyor && !this.girdi.kilitli && !this.arayuz.kartAcik);
+    this.arayuz.ipucuGoster(this.oynaniyor && !this.girdi.kilitli && !this.arayuz.pencereAcik);
   }
 
   private kare(): void {
@@ -97,7 +114,7 @@ export class Oyun {
     const fare = this.girdi.fareDeltasiAl();
     const teker = this.girdi.tekerAl();
 
-    if (this.oynaniyor && !this.arayuz.kartAcik) {
+    if (this.oynaniyor && !this.arayuz.pencereAcik) {
       this.kamera.dondur(fare.x, fare.y);
       this.kamera.yaklastir(teker);
 
@@ -120,6 +137,7 @@ export class Oyun {
       this.egitmen.guncelle(dt, 0, 0, false);
     }
 
+    this.macera.guncelle(dt, this.oynaniyor);
     for (const yaren of this.yarenler) yaren.guncelle(dt, this.egitmen);
     this.tanismaGuncelle();
 
@@ -166,6 +184,8 @@ export class Oyun {
           `hız      ${this.egitmen.hiz.toFixed(1)} m/sn`,
           `engel    ${this.dunya.engeller.sayi}`,
           `yoldaş   ${this.yoldas ? `${this.yoldas.tur.ad} (${this.yoldas.durum})` : "yok"}`,
+          `yabanıl  ${this.macera.yaban.yarenler.length}`,
+          `çizim    ${this.sahne.getActiveMeshes().length} ağ`,
         ].join("\n"),
       );
     }
@@ -173,7 +193,9 @@ export class Oyun {
 
   /** Yoldaş seçilene kadar: yakındaki yaren için "E" ipucunu gösterir, basılınca kartını açar. */
   private tanismaGuncelle(): void {
-    if (!this.oynaniyor || this.yoldas || this.arayuz.kartAcik) {
+    // Yoldaş seçildikten sonra "E" ipucunu macera yönetir (kişilerle konuşma).
+    if (this.yoldasSecildi) return;
+    if (!this.oynaniyor || this.arayuz.pencereAcik) {
       this.arayuz.etkilesimGoster(null);
       return;
     }
@@ -241,11 +263,12 @@ export class Oyun {
         elementRengi: element.renk,
         tanim: tur.tanim,
         huy: tur.huy,
-        imzaGucu: tur.imzaGucu,
+        imzaGucu: tur.guc.ad,
       },
       {
         sec: () => {
-          this.yoldas = yaren;
+          this.macera.yoldasBelirle(yaren);
+          this.yarenler.splice(this.yarenler.indexOf(yaren), 1);
           yaren.takibeBasla(this.egitmen);
           this.arayuz.bildir(`${tur.ad} artık yoldaşın!`);
           this.arayuz.gorevYaz(GOREV_YOLA_CIK);

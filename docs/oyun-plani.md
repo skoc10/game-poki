@@ -1,6 +1,6 @@
 # Yaren Yolu (çalışma adı) — Oyun Tasarım Planı
 
-Durum: ikinci taslak, 19 Aralık 2026. Savaşın temel kuralları belirlendi; sayısal değerler, ekonomi ve isimler henüz kesinleşmedi (bkz. [Açık kararlar](#15-açık-kararlar)). Geliştirmede A0 ve A1 aşamaları tamamlandı (bkz. [Yol haritası](#14-yol-haritası)).
+Durum: üçüncü taslak, 19 Aralık 2026. Savaşın temel kuralları belirlendi; sürüler, tek kristalle başlama, koleksiyon, evler ve arenalar eklendi; sayısal değerler, ekonomi ve isimler henüz kesinleşmedi (bkz. [Açık kararlar](#15-açık-kararlar)). Geliştirmede A0 ve A1 aşamaları tamamlandı (bkz. [Yol haritası](#14-yol-haritası)).
 
 ## 1. Oyunun kimliği
 
@@ -14,6 +14,8 @@ Bu belgedeki bütün isimler taslaktır ve değiştirilebilir.
 |---|---|
 | Yaratıklar | Yaren |
 | Yakalama aracı | Yuva Kristali |
+| Kazanılan yarenlerin tamamı | Koleksiyon |
+| Yerleşim | Oba |
 | Bilgi tableti | İzci Tableti |
 | Başlangıç yeri | Usta Ocağı |
 | Bölge ödülü | Mühür |
@@ -39,16 +41,22 @@ Bu belgedeki bütün isimler taslaktır ve değiştirilebilir.
 | Dövüşte eşya | Yok; eşyalar yalnızca dövüş dışında kullanılır |
 | Söz dinleme | Bağı düşük yaren bazen komutu dinlemez |
 | Özellik gelişimi | Kullanıma göre; puan dağıtma yok |
+| Yabanıl yarenler | Türüne göre tek başına ya da sürü halinde dolaşır |
+| Başlangıç kristali | Tek bir Yuva Kristali; fazlası arenalardan ve obalardan kazanılır |
+| İlk yakalamalar | Yoldaşla dövüşüp zayıflatılır, sonra kristal atılır |
+| Seviye | Her yarenin seviyesi ve deneyimi kendine aittir |
+| Arenalar | Yeterli sayıda yareni olan girer; arenanın yarenlerini yenen eşya kazanır |
 
 ## 3. Oyun döngüsü
 
-1. **Usta Ocağı.** Oyun bir odada başlar. Odada üç başlangıç yareni bekler; oyuncu birini seçer, İzci Tableti'ni ve ilk Yuva Kristallerini alır.
-2. **Keşif.** Dış dünyada yarenler özgürce dolaşır. Oyuncu tabletle tarar, hangisini kazanmak istediğine karar verir.
-3. **Kazanma.** Her yarenin kazanılma yolu farklıdır: kimi bir iyilik ister, kimi bir bilmece, kimi ise ancak dövüşle ikna olur.
+1. **Usta Ocağı.** Oyun bir odada başlar. Odada üç başlangıç yareni bekler; oyuncu birini seçer, İzci Tableti'ni ve tek bir Yuva Kristali'ni alır.
+2. **Keşif.** Dış dünyada yarenler özgürce dolaşır: kimi tür tek başına gezer, kimi sürü halinde. Oyuncu tabletle tarar, hangisini kazanmak istediğine karar verir.
+3. **Kazanma.** Oyuncu yoldaşını yabanıl yarenin üstüne salar, onu zayıflatır ve Yuva Kristali'ni atar; tutulan yaren koleksiyona girer. İleride her mizacın kendine özgü kazanma yolu da eklenir: kimi bir iyilik ister, kimi bir bilmece.
 4. **Dövüş.** Yolda karşılaşılan eğitmenlerle yaren dövüşleri yapılır.
-5. **Gelişim.** Yarenler kullanıldıkça güçlenir, yeni güçler öğrenir ve evrilir. Eğitmenin kendi becerileri de gelişir.
-6. **Mühürler.** Her bölgenin ustası yenilince bir mühür kazanılır.
-7. **Doruk Turnuvası.** Üç mühür ve yeterli seviye ile turnuvaya girilir; rakipler tur tur güçlenir.
+5. **Arenalar.** Haritanın çeşitli yerlerinde obalar ve arenalar vardır. Koleksiyonunda yeterli sayıda yaren olan eğitmen arenaya girer; arenanın yarenlerini yenince eşya (en başta yeni Yuva Kristalleri) kazanır.
+6. **Gelişim.** Yarenler kullanıldıkça güçlenir, yeni güçler öğrenir ve evrilir. Eğitmenin kendi becerileri de gelişir.
+7. **Mühürler.** Her bölgenin ustası yenilince bir mühür kazanılır.
+8. **Doruk Turnuvası.** Üç mühür ve yeterli seviye ile turnuvaya girilir; rakipler tur tur güçlenir.
 
 ## 4. Yaren sistemi
 
@@ -75,7 +83,9 @@ Altı element bir çark oluşturur. Her element çarkta kendinden sonraki iki el
 | Hız | Hareket, kaçınma ve güç hazırlama süresi | Başarılı kaçınmalar |
 | Enerji | Güç atmak için harcanan havuz ve dolma hızı | Atılan güç sayısı |
 
-Seviye, dövüşlerden gelen deneyimle artar. Özellikler ise kullanıma göre gelişir: çok saldıran yarenin Saldırısı, çok darbe yiyen yarenin Savunması daha hızlı büyür. Böylece aynı türden iki yaren, nasıl oynandığına göre farklılaşır.
+Her yarenin seviyesi ve deneyimi kendine aittir; takımdaki yarenler ayrı ayrı seviye atlar. Deneyimi yalnızca o dövüşe girmiş yaren kazanır. Yabanıl yarenlerin de seviyesi vardır: yaşadıkları yere göre değişir ve yakalanan yaren o seviyeyle koleksiyona girer. Seviye atlayan yarenin bütün özellikleri biraz artar.
+
+Seviye, dövüşlerden gelen deneyimle artar. Özellikler ise ayrıca kullanıma göre gelişir: çok saldıran yarenin Saldırısı, çok darbe yiyen yarenin Savunması daha hızlı büyür. Böylece aynı türden iki yaren, nasıl oynandığına göre farklılaşır.
 
 Kazanılan dövüş tam deneyim ve bağ puanı verir. Kaybedilen dövüş daha az deneyim verir ama o dövüşte yapılan çalışmanın özellik kazancı yine sayılır; yani yenilmek de geliştirir, sadece daha yavaş.
 
@@ -109,6 +119,26 @@ Binmek için eğitmenin Binicilik becerisinin o türe yetmesi gerekir. Böylece 
 ### 4.6 Evrim
 
 Evrim için üç şart birlikte aranır: belirli bir seviye, yeterli bağ ve o türe özgü bir özellik eşiği (örneğin Savunma ya da Hız). Sadece seviye atlamak yetmez; yarenin gerçekten kullanılarak gelişmiş olması gerekir. Şartlar tabletten görülür.
+
+### 4.7 Sürüler ve yaşam alanları
+
+Yabanıl yarenler haritada belirli yaşam alanlarında doğar ve orada dolaşır. Her türün bir dolaşma biçimi vardır:
+
+- **Tekil.** Tek başına gezer; alanında ağır ağır dolaşır, durup çevresine bakar.
+- **Sürü.** Türün birkaç üyesi birlikte doğar. Sürünün bir öncüsü vardır; öteki üyeler onun çevresinde, birbirine çarpmadan yürür. Öncü yakalanır ya da bayılırsa sürüden bir başkası öncü olur.
+
+Sürünün oyuncuya tepkisi mizacına bağlıdır: uysal sürü otlamayı sürdürür, ürkek sürü hep birlikte kaçıp uzakta yeniden toplanır, yırtıcılar yaklaşana saldırır. Sürüden bir üyeye saldırılınca uysal sürünün geri kalanı uzaklaşır; yırtıcı sürü üyesini savunur.
+
+Bir alandaki yaren yakalanır ya da bayılırsa, oyuncu oradan uzaklaştıktan bir süre sonra yerine yenisi gelir.
+
+Çayırova'nın ilk yaşam alanları:
+
+| Tür | Dolaşma | Yer | Seviye |
+|---|---|---|---|
+| Pıtrak | Sürü (4–6) | Usta Ocağı'nın çevresindeki çayırlar | 2–4 |
+| Yelpir | Sürü (3–5) | Rüzgârlı sırtlar | 4–6 |
+| Tıkır | Tekil | Eski taşların ve kayalıkların çevresi | 5–7 |
+| Çıngı | Tekil | Göl sırtı ve kuru yamaçlar | 6–8 |
 
 ## 5. Güçler
 
@@ -203,13 +233,40 @@ Dövüş sırasında eşya kullanılmaz. Şifa gibi eşyalar yalnızca dövüş 
 
 ## 7. Yaren kazanma
 
-Yuva Kristali `Q` ile nişan alınarak atılır. Sonuç mizaca bağlıdır:
+### 7.1 Yuva Kristali
 
-- **Uysal, ürkek, inatçı:** önce yarenin şartı yerine getirilir. Şart tamamlanmadan atılan kristal işe yaramaz; yaren kristalden çıkar ve uzaklaşır. Şart tamamlanınca kristal tutar.
-- **Yırtıcı:** kristal atılınca içine girer, kristal sarsılır ve yaren kırıp dışarı çıkar. Dövüşte canı belirli bir eşiğin altına indirilince kristal tutar. Eşik yarenin gücüne göre değişir: güçlü yırtıcı daha çok zayıflatılmalıdır. Eğitmenin Yakalama becerisi yükseldikçe eşik kolaylaşır.
+- Oyuncu yola **tek bir** Yuva Kristali ile çıkar.
+- Kristal `Q` ile hedefteki yabanıl yarene atılır. Tutarsa yaren koleksiyona girer ve o kristal onun yuvası olur; yani kristal harcanır.
+- Tutmazsa yaren kristalden çıkar, kristal oyuncunun eline geri döner. Kristal boşa gitmez; yeniden denenebilir.
+- Yeni kristaller satın alınmaz, kazanılır: arenalarda ödül olarak, obalarda ev sahiplerinin armağanı olarak ve görevlerden.
+
+Böylece ilk kristal ilk yareni kazandırır; daha fazlası için arenaya gitmek gerekir, arena da en az iki yaren ister. Oyunun ilk saati bu döngüyle açılır.
+
+### 7.2 Yakalama
+
+İlk sürümde bütün yabanıl yarenler aynı temel yolla kazanılır: oyuncu yoldaşını yarenin üstüne salar (`F`), dövüşte canını azaltır ve kristali atar.
+
+- Yarenin canı ne kadar azsa kristalin tutma olasılığı o kadar yüksektir. Canı tam olan yaren neredeyse hiç tutulmaz.
+- Yarenin seviyesi yoldaşınkinden yüksekse tutması zorlaşır.
+- **Yırtıcı:** canı belirli bir eşiğin üstündeyken kristali her zaman kırıp çıkar. Önce o eşiğin altına indirilmelidir. Eğitmenin Yakalama becerisi yükseldikçe eşik kolaylaşır.
+- Canı sıfıra inen yaren bayılır ve yakalanamaz; bir süre sonra yerine yenisi gelir. Yani zayıflatmak gerekir ama fazla vurmamak da.
+
+### 7.3 Mizaca özgü yollar (sonraki aşama)
+
+Temel yolun üstüne, her mizaç için dövüşsüz bir kazanma yolu eklenecek. Şartı yerine getirilen yaren, canı azaltılmadan da kristale girer:
+
+- **Uysal:** bir iyilik ya da hediye (sevdiği yiyeceği bulmak, yuvasını onarmak).
+- **Ürkek:** gizlice yaklaşmak, iz sürmek, doğru saati ve havayı beklemek.
+- **İnatçı:** bilmece ya da sınav.
 - **Dev:** kristal kullanılmaz. Çok aşamalı görev bitince yaren kendi isteğiyle katılır.
 
 Tablet, taranan yarenin mizacını ve kazanma ipucunu gösterir (yeterli tablet kademesinde).
+
+### 7.4 Koleksiyon ve takım
+
+Kazanılan bütün yarenler koleksiyondadır. Koleksiyon ekranı (`C`) her yarenin adını, elementini, seviyesini, canını ve deneyimini gösterir; oyuncu buradan yoldaşını seçer. Yoldaş dışarıda, oyuncunun yanında yürür; ötekiler kristallerinde bekler.
+
+Arena ve eğitmen dövüşlerine koleksiyondan seçilen yarenlerle girilir (bkz. 6.3). Arenalara giriş şartı koleksiyondaki yaren sayısına bakar.
 
 ## 8. İzci Tableti
 
@@ -246,6 +303,34 @@ Eğitmen görevlerden, yeni yaren kazanmaktan, dövüşlerden ve keşiften deney
 | Sisli Koru ve Ayna Göl | Orman, sis, göl adaları | Gece yarenleri, yüzme bineği | Çayırova mührü |
 | Yalçın Dağlar | Kar, buz mağarası, zirve | Uçuş bineği, dev yaren | Koru mührü, uçuş bineği |
 | Doruk Arenası | Turnuva şehri | Turnuva | Üç mühür |
+
+### Obalar ve evler
+
+Haritanın çeşitli yerlerinde birkaç evden oluşan obalar vardır. Obalar dinlenme ve yön bulma yerleridir:
+
+- Ev sahipleri oyuncuya çevredeki yarenler ve en yakın arena hakkında ipucu verir.
+- Her obada bir kez alınabilen bir armağan bulunur (çoğunlukla bir Yuva Kristali ya da şifa yiyeceği).
+- Obanın ocağında yarenlerin canı dolar ve dinlenme hızlanır.
+
+### Arenalar
+
+Arenalar, yaren dövüşlerinin yapıldığı çevrili alanlardır. Her arenanın bir bekçisi, bir giriş şartı, bir yaren kadrosu ve bir ödülü vardır.
+
+- **Giriş şartı:** koleksiyonda belirli sayıda yaren olması. Şart tutmuyorsa bekçi kaç yaren daha gerektiğini söyler.
+- **Dövüş:** arenanın yarenleriyle sırayla, bire bir dövüşülür. Oyuncu kendi yarenlerini sırayla çıkarır; bir tarafın bütün yarenleri bayılınca dövüş biter.
+- **Ödül:** arenayı ilk kez yenen eşya kazanır: Yuva Kristalleri, şifa yiyecekleri, ileride güç taşları. Arena daha sonra yeniden yenilebilir; tekrar ödülü daha küçüktür.
+- **Yenilgi:** bedeli dinlenmedir (bkz. 6.4); oyuncu hazır olunca yeniden dener.
+- Her bölgenin en büyük arenasında bölge ustası bekler; onu yenen mührü alır.
+
+| Arena | Yer | Giriş şartı | Kadro | İlk ödül |
+|---|---|---|---|---|
+| Çayır Arenası | Usta Ocağı'nın güneybatısı | 2 yaren | Seviye 3–4, iki yaren | 3 Yuva Kristali |
+| Sırt Arenası | Doğu sırtları | 4 yaren | Seviye 6–7, üç yaren | 4 Yuva Kristali, şifa yiyecekleri |
+| Çayırova Büyük Arenası | Bölgenin uzak ucu | 6 yaren | Bölge ustası, seviye 10–12, üç yaren | Çayırova mührü |
+
+### Haritanın büyüklüğü
+
+Şu anki alan (yaklaşık 210 metre çapında) Çayırova'nın çekirdeğidir. Bölge tamamlanırken harita birkaç katına büyütülecek; obalar ve arenalar bu büyük haritaya yayılacak. Bunun için arazi ve bitki örtüsü parça parça çizilecek (yalnızca oyuncunun çevresi), yoksa kare hızı düşer.
 
 Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip, üç bölge ustası ve beş yol eğitmeni. Hepsinin kendi takımı ve tarzı vardır; çoğu turnuvada yeniden karşımıza çıkar.
 
@@ -285,9 +370,9 @@ Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip
 | `Shift` | Koş |
 | `E` | Etkileşim (konuş, topla, incele) |
 | `T` | Tabletle tara |
-| `C` | Yaren ekranı |
+| `C` | Koleksiyon ve yaren ekranı |
 | `Q` | Yuva Kristali at |
-| `F` | Yoldaşı çağır ya da geri gönder |
+| `F` | Yoldaşı hedefteki yarenin üstüne sal ya da geri çağır |
 | `R` | Bineğe bin, bineğinden in |
 | `1`–`4`, `Boşluk`, `Z`, `Tab` | Dövüş komutları (bkz. 6.1) |
 | `M` | Harita |
@@ -298,7 +383,7 @@ Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip
 - **Motor:** Babylon.js, TypeScript, Vite. Bilgisayar tarayıcısında çalışır; ileride indirilebilir sürüm olarak da paketlenebilir.
 - **Çarpışma ve hareket:** kendi yalın sistemimiz. Zemin bir yükseklik ızgarasıdır, ağaç ve kaya gibi engeller yatay düzlemde dairelerdir; eğitmen ve yarenler aynı kurallarla yürür. Tam bir fizik motoru (Havok) ancak gerçekten gerekirse eklenecek. Bu yaklaşım üst üste binen katlara (köprü altı, çok katlı mağara) izin vermez; öyle bir yer tasarlanırsa yeniden ele alınır.
 - **Arayüz:** HTML/CSS katmanı (tablet, yaren ekranı, menüler). Türkçe karakterler ve keskin yazı için en sağlam yol.
-- **Çevre modelleri:** CC0 lisanslı hazır paketler (ör. Kenney, Quaternius). Her paketin lisansı eklenirken tek tek doğrulanır ve `LISANSLAR.md` içinde listelenir.
+- **Çevre modelleri:** CC0 lisanslı hazır paketler. Şu an Kenney'nin Nature Kit ve Fantasy Town Kit paketleri kullanılıyor. Her paketin lisansı eklenirken tek tek doğrulanır ve `LISANSLAR.md` içinde listelenir. Modelleri oyunun kendi GLB okuyucusu yükler, renkleri oyunun paletine uyarlanır ve aynı modelin bütün kopyaları tek seferde çizilir.
 - **Yarenler ve karakterler:** kodla üretilir. Her yaren, gövde parçalarını ve renklerini tarif eden bir veri kaydından oluşturulur; yürüme, sıçrama, kanat çırpma gibi hareketler de kodla verilir. İleride elle yapılmış modellerle değiştirilebilir.
 - **Güç efektleri:** parçacık sistemleri ve basit shader'lar (su, kor, buz, şimşek).
 - **Veri odaklı yapı:** yarenler, güçler, görevler, eğitmenler ve bölgeler veri dosyalarında tutulur. Yeni yaren eklemek kod yazmayı değil, veri eklemeyi gerektirir.
@@ -329,15 +414,19 @@ Her aşama, oynanıp denenebilen bir sürümle biter.
 |---|---|---|
 | A0 İskelet (tamamlandı) | Proje kurulumu, üçüncü şahıs eğitmen, kamera, deneme alanı | Eğitmen alanda yürüyüp koşuyor |
 | A1 İlk yaren (tamamlandı) | Yaren üretici, Usta Ocağı, üç başlangıç yareni, seçim, yoldaş takibi | Seçilen yaren peşimizden geliyor |
-| A2 Savaş çekirdeği | Komutlar, dört güç, enerji, kaçınma, rakip yapay zekâsı, element çarpanı, Su Çarkı ve benzeri efektler | Bir yabani yarenle baştan sona dövüşülüyor |
-| A3 Kazanma | Kristal atma, beş mizaç, üç görev tipi, yırtıcının kristali kırması | Dört farklı yolla yaren kazanılıyor |
-| A4 Tablet ve yaren ekranı | Tarama, kademeler, güç yuvalarını değiştirme, ustalık | Bütün bilgiler ekranda doğru |
-| A5 Gelişim | Seviye, kullanıma göre özellik, evrim, eğitmen becerileri, kayıt | Bir yaren evriliyor, kayıt geri yükleniyor |
-| A6 Çayırova | Birinci bölgenin bütün içeriği: görevler, üç rakip, bölge ustası, mühür | Bölge baştan sona oynanıyor |
-| A7 Koru ve Göl | İkinci bölge, yüzme ve dalış bineği, gece ve sis | İkinci mühür alınıyor |
-| A8 Yalçın Dağlar | Üçüncü bölge, uçuş bineği, dev yaren | Üçüncü mühür alınıyor |
-| A9 Turnuva | Doruk Arenası, 16'lı eleme, şampiyon | Oyun baştan sona bitiyor |
-| A10 Cila | Ses, müzik, denge, ayarlar, yayın | Yayına hazır |
+| A2 Yabanıl yarenler (ilk sürümü tamamlandı) | Çayırova'nın dört türü, yaşam alanları, sürü ve tekil dolaşım, mizaca göre tepki | Çayırda sürüler geziyor, ürkekler kaçıyor |
+| A3 İlk dövüş ve yakalama (ilk sürümü tamamlandı) | Hedef seçme, yoldaşı dövüşe salma, can, temel vuruş ve imza gücü, tek Yuva Kristali, koleksiyon | Yoldaşla zayıflatılan yaren yakalanıp koleksiyona giriyor |
+| A4 Seviye (ilk sürümü tamamlandı) | Her yarene ayrı seviye ve deneyim, seviyeyle özellik artışı, yabanıl yarenlerin seviyeleri | Dövüşen yaren seviye atlıyor |
+| A5 Evler ve arenalar (ilk sürümü tamamlandı) | Obalar, armağanlar, arena yapısı, giriş şartı, arena dövüşleri, eşya ödülleri | Yeterli yarenle arenaya girilip ödül kazanılıyor |
+| A6 Savaş derinliği | Dört güç, enerji, kaçınma, duruş, rakip yapay zekâsı, element çarpanı, Su Çarkı ve benzeri efektler | Dövüş, komutların zamanlamasıyla kazanılıyor |
+| A7 Kazanma yolları | Beş mizaç, üç görev tipi, yırtıcının kristali kırması | Dört farklı yolla yaren kazanılıyor |
+| A8 Tablet ve yaren ekranı | Tarama, kademeler, güç yuvalarını değiştirme, ustalık | Bütün bilgiler ekranda doğru |
+| A9 Gelişim | Kullanıma göre özellik, evrim, eğitmen becerileri, kayıt | Bir yaren evriliyor, kayıt geri yükleniyor |
+| A10 Çayırova | Büyük harita, birinci bölgenin bütün içeriği: görevler, üç rakip, bölge ustası, mühür | Bölge baştan sona oynanıyor |
+| A11 Koru ve Göl | İkinci bölge, yüzme ve dalış bineği, gece ve sis | İkinci mühür alınıyor |
+| A12 Yalçın Dağlar | Üçüncü bölge, uçuş bineği, dev yaren | Üçüncü mühür alınıyor |
+| A13 Turnuva | Doruk Arenası, 16'lı eleme, şampiyon | Oyun baştan sona bitiyor |
+| A14 Cila | Ses, müzik, denge, ayarlar, yayın | Yayına hazır |
 
 A1'de yapılanlar:
 
@@ -345,17 +434,46 @@ A1'de yapılanlar:
 - Üç başlangıç yareni koddan kurulur: Korpul (Kor), Çarkıl (Dalga), Tomur (Filiz). Görünümleri `src/veri/yarenler.ts` içinde veri olarak durur; yeni tür eklemek için model dosyası gerekmez.
 - Tanışma: yarene yaklaşınca `E`, kartta `Enter` ile yoldaş seçilir, `Esc` ile vazgeçilir.
 - Yoldaş takibi: yaren, eğitmenin geçtiği yolu izler (kapıdan geçer, engelin çevresinden dolanır), yanına gelince durur, çok geride kalırsa yanına ışınlanır.
-- Element çarkı kuralı yazıldı ve sınandı; savaşta A2'de kullanılacak.
+- Element çarkı kuralı yazıldı ve sınandı; savaşta kullanılacak.
 
-Aşamalardan kalanlar:
+Hazır çevre modelleri (A1'den sonra eklendi):
 
-- Ağaç, kaya, çalı ve Usta Ocağı şimdilik kodla üretiliyor. Hazır çevre için iki Kenney paketi indirildi (ikisi de CC0): Nature Kit 2.1 (329 model: ağaç, kaya, çit, çiçek, köprü, çadır) ve Fantasy Town Kit 2.0 (167 model: duvar, çatı, çeşme, tezgâh, değirmen). Arşivler `indirilenler/` klasöründe duruyor, depoya girmiyor; modeller henüz dünyaya yerleştirilmedi.
+- Kenney'nin iki CC0 paketinden 88 model dünyaya yerleştirildi: Nature Kit 2.1'den 64, Fantasy Town Kit 2.0'dan 24 (12'si evlerin ve arenaların yapı parçaları). Kodla üretilen ağaç, kaya ve çalıların yerini aldılar.
+- Araziye serpilenler: 7 çam ve 8 yapraklı ağaç çeşidi, 10 kaya, 4 çalı, üç renkte çiçek öbekleri, otlar, ağaç diplerinde mantarlar, kütükler ve sığ suda nilüferler. Yerleri her açılışta aynıdır.
+- Elle yerleştirilenler: avluda çeşme, banklar, fenerler, tabela ve el arabası; evin doğusunda çitle çevrili bostan; göl sırtında çadırlı kamp ve kıyıda kano; kuzeybatı yolunun sonunda eski taşlar; doğu yolunun sonunda gezgin tezgâhları. Bunlar ileride görev ve karakterlerin duracağı yerlerdir.
+- Paketlerin nane yeşili ve somon tonları yerine her malzeme oyunun paletine boyanır.
+- Oyun açılırken modeller indirilir; bu sırada açılış kartındaki düğme "Yükleniyor…" der.
+
+A2–A5'te yapılanlar (ilk sürüm):
+
+- **Yabanıl yarenler:** dört özgün tür koddan kurulur: Pıtrak (Filiz, uysal, sürü), Yelpir (Fırtına, ürkek, sürü), Tıkır (Kaya, inatçı, tekil), Çıngı (Kor, yırtıcı, tekil). On bir yaşam alanında doğarlar; sürüler bir öncünün peşinde dizilir, ürkekler koşan oyuncudan kaçar, yırtıcılar yaklaşana saldırır. Yakalanan ya da bayılan yarenin yerine bir süre sonra yenisi gelir.
+- **Dövüş:** bakılan yaren hedef alınır; `F` yoldaşı dövüşe salar. İki yaren kendi başına yaklaşıp temel vuruş yapar; `1` ile imza gücü atılır (çark, top, diken, hilal biçimli efektler). Element üstünlüğü imza gücünde sayılır. Hasar sayıları yarenin üstünde uçuşur.
+- **Yakalama:** oyun tek Yuva Kristali ile başlar. `Q` ile atılan kristal yareni içine çeker, sallanır; tutarsa yaren koleksiyona girer ve kristal harcanır, tutmazsa kristal geri döner. Olasılık yarenin kalan canına, seviyesine ve mizacına bağlıdır; yırtıcı, canı yüzde kırkın altına inmeden kristali yarar.
+- **Seviye:** her yarenin seviyesi, deneyimi, canı ve dinlenmesi ayrıdır. Kazanmak, yakalamak ve yenilmek deneyim verir; seviye özellikleri artırır. Bayılan yaren 45 saniye dinlenir; oba ve ocak başında dinlenme hızlanır.
+- **Evrim:** yedi türün her birinin üç kademesi vardır (`src/veri/evrimler.ts`). Yaren 8. ve 16. seviyede evrilir: adı değişir (Korpul → Közpul → Alazpul, Çarkıl → Çağıl → Girdabıl, Tomur → Sürgün → Ulutomur, Pıtrak → Pıtırgan → Dikenbaş, Yelpir → Yelkanat → Boranpir, Tıkır → Kayır → Yalçır, Çıngı → Yalımçı → Alazdiş), boyu 1,3 ve 1,65 katına çıkar, can, saldırı ve savunması 1,25 ve 1,55 katına, imza gücünün hasarı 1,3 ve 1,7 katına çıkar; gücün adı "Güçlü" ve "Ulu" sıfatını alır, mermisi irileşir. Yüksek seviyeli yabanıl yarenler de evrilmiş kademeleriyle görünür. Kademeler şimdilik aynı modelin büyütülmüşüdür; kademeye özgü görünüm sonraki aşamadadır.
+- **Koleksiyon:** `C` penceresinde bütün yarenler görünür; tıklayarak ya da numarayla yoldaş değişir, şifa meyvesi verilir. `Tab` sıradaki yareni çağırır; dövüş sürüyorsa o devam eder.
+- **Obalar:** Söğütlü Oba (batı), Yamaç Obası (kuzeydoğu) ve Korucu Kulübesi (güney). Evler duvar ve çatı parçalarından kurulur; her obada köy ateşi, fenerler ve bir kez armağan veren, sonra öğüt veren bir ev sahibi vardır.
+- **Arenalar:** Çayır Arenası (2 yaren şartı; Pıtrak Sv 3, Yelpir Sv 4; ödül 3 Yuva Kristali) ve Sırt Arenası (4 yaren şartı; Tıkır Sv 6, Yelpir Sv 6, Çıngı Sv 7; ödül 4 Yuva Kristali ve 2 şifa meyvesi). Bekçiyle konuşulup meydan okunur; arena yarenleriyle sırayla dövüşülür, yoldaş bayılırsa `Tab` ile sıradaki çıkarılır. Tekrar kazanışın ödülü küçüktür.
+- **Görev satırı** oyuncuyu sıradaki arenaya yönlendirir: yaren yetmiyorsa kaç yaren gerektiğini, yetiyorsa arenanın yönünü ve uzaklığını gösterir.
+
+Bu aşamalardan kalanlar:
+
+- Dövüşte tek güç var; dört güç yuvası, enerji, kaçınma ve duruş A6'da gelecek. Rakip yarenler yalnızca yaklaşıp vurur ve gücünü hazır oldukça atar.
+- Yakalamada tek yol var (zayıflat, kristal at); mizaca özgü yollar (besleme, oyun, sabır) A7'de gelecek.
+- Kullanıma göre özellik gelişimi henüz yok. Evrim yalnızca seviyeyle olur; kademelerin kendine özgü görünümü ve yeni güçleri yok.
+- Harita büyütülmedi: obalar ve arenalar şimdiki 210 metrelik alana yerleştirildi. Büyük harita A10'da.
+- İlerleme kaydedilmiyor; sayfa yenilenince oyun baştan başlar.
+- Kare hızı gerçek bir tarayıcı penceresinde ölçülmedi; yalnızca uygulamanın kısıtlı önizleme bölmesinde denendi.
+
+Daha önceki aşamalardan kalanlar:
+
+- Usta Ocağı hâlâ kodla üretiliyor (çatısının ve duvarlarının kaybolması buna bağlı).
 - Seçilmeyen iki yaren odada minderlerinde kalıyor. Onlara ne olacağı (usta mı bakacak, rakip eğitmenler mi alacak) hikâyeyle birlikte belirlenecek.
 - Eğitmenle yoldaş birbirine çarpmıyor; eğitmen yoldaşın içinden geçebiliyor.
-- Usta Ocağı'nda henüz usta yok; tanışmayı ve ilk görevi verecek karakter A6'da eklenecek.
+- Usta Ocağı'nda henüz usta yok; tanışmayı ve ilk görevi verecek karakter Çayırova aşamasında eklenecek.
 - Yayın derlemesi tek parça ve büyük (yaklaşık 7,3 MB, sıkıştırılmış 1,6 MB), çünkü Babylon.js'in tamamı pakete giriyor. Yayından önce yalnızca kullanılan parçalar alınacak biçimde küçültülecek.
 
-A0–A6 birlikte oyunun "dikey dilimi"dir: bütün sistemlerin tek bölgede çalıştığı sürüm. Kalan bölgeler bunun üzerine içerik eklemektir.
+A0–A10 birlikte oyunun "dikey dilimi"dir: bütün sistemlerin tek bölgede çalıştığı sürüm. Kalan bölgeler bunun üzerine içerik eklemektir.
 
 **En büyük risk kapsamdır.** 3D, gerçek zamanlı savaş ve 30 yaren birlikte büyük bir iştir. Bu yüzden önce dikey dilim bitirilecek, sistemler orada oturduktan sonra içerik çoğaltılacak.
 
@@ -363,8 +481,8 @@ A0–A6 birlikte oyunun "dikey dilimi"dir: bütün sistemlerin tek bölgede çal
 
 Bunlar ilerleyen adımlarda soru-cevapla netleştirilecek:
 
-1. **Sayılar.** Başlangıç özellikleri, kullanıma göre artış hızı, evrim eşikleri, dinlenme süresinin uzunluğu, turnuvaya giriş seviyesi. Bunlar savaş çekirdeği (A2) oynanırken denenerek ayarlanacak.
-2. **Eşyalar ve ekonomi.** Dövüş dışı şifa eşyaları, farklı kristal türleri, dükkân ve para olsun mu?
+1. **Sayılar.** Başlangıç özellikleri, kullanıma göre artış hızı, evrim eşikleri, dinlenme süresinin uzunluğu, turnuvaya giriş seviyesi. Bunlar ilk dövüşler (A3) oynanırken denenerek ayarlanacak.
+2. **Eşyalar ve ekonomi.** Kristaller ve şifa yiyecekleri arenalardan ve obalardan kazanılıyor. Farklı kristal türleri, dükkân ve para olsun mu?
 3. **İsimler.** Oyunun adı, yaren ve yer adları.
 4. **Görsel stil.** Renk paleti, yarenlerin ne kadar sade ya da ayrıntılı olacağı.
 5. **Gece-gündüz ve hava.** Bütün dünyada mı, yalnızca gereken bölgelerde mi?

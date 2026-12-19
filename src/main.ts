@@ -1,18 +1,32 @@
 import { Arayuz } from "./arayuz/arayuz";
 import { Oyun } from "./cekirdek/oyun";
+import { modelleriYukle, type ModelKutuphanesi } from "./dunya/modelKutuphanesi";
 
 const arayuz = new Arayuz();
 
-try {
-  const oyun = new Oyun(arayuz);
-  arayuz.baslayinca(() => oyun.basla());
-  if (import.meta.env.DEV) {
-    // Geliştirme sırasında tarayıcı konsolundan incelemek için.
-    (window as unknown as { oyun: Oyun }).oyun = oyun;
+async function baslat(): Promise<void> {
+  let modeller: ModelKutuphanesi;
+  try {
+    modeller = await modelleriYukle();
+  } catch (hata) {
+    console.error(hata);
+    arayuz.hataGoster("Oyunun dosyaları indirilemedi. İnternet bağlantını denetleyip sayfayı yenile.");
+    return;
   }
-} catch (hata) {
-  console.error(hata);
-  arayuz.hataGoster(
-    "Oyun başlatılamadı. Tarayıcının 3D grafik (WebGL 2) desteği kapalı olabilir; güncel bir Chrome, Edge, Firefox ya da Safari ile yeniden dene.",
-  );
+
+  try {
+    const oyun = new Oyun(arayuz, modeller);
+    arayuz.baslayinca(() => oyun.basla());
+    if (import.meta.env.DEV) {
+      // Geliştirme sırasında tarayıcı konsolundan incelemek için.
+      (window as unknown as { oyun: Oyun }).oyun = oyun;
+    }
+  } catch (hata) {
+    console.error(hata);
+    arayuz.hataGoster(
+      "Oyun başlatılamadı. Tarayıcının 3D grafik (WebGL 2) desteği kapalı olabilir; güncel bir Chrome, Edge, Firefox ya da Safari ile yeniden dene.",
+    );
+  }
 }
+
+void baslat();

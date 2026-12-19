@@ -10,17 +10,21 @@
 
     <div id="baslangic" class="perde">
       <div class="kart">
-        <p class="ust-yazi">Usta Ocağı · A1</p>
+        <p class="ust-yazi">Çayırova</p>
         <h1>Yaren Yolu</h1>
-        <p class="aciklama">Usta Ocağı'nda üç yaren seni bekliyor. Biriyle tanış, yoldaşını seç ve yola çık.</p>
-        <button id="basla" type="button">Başla</button>
+        <p class="aciklama">Usta Ocağı'nda üç yaren seni bekliyor. Yoldaşını seç, çayırlardaki yarenleri kazan, arenalarda sına.</p>
+        <button id="basla" type="button" disabled>Yükleniyor…</button>
         <dl class="tuslar">
           <div><dt>W A S D</dt><dd>Yürü</dd></div>
           <div><dt>Shift</dt><dd>Koş</dd></div>
-          <div><dt>E</dt><dd>Yarenle tanış</dd></div>
-          <div><dt>Fare</dt><dd>Kamerayı çevir</dd></div>
-          <div><dt>Tekerlek</dt><dd>Yaklaş, uzaklaş</dd></div>
-          <div><dt>Esc</dt><dd>Fareyi serbest bırak</dd></div>
+          <div><dt>E</dt><dd>Tanış, konuş</dd></div>
+          <div><dt>F</dt><dd>Yoldaşını dövüşe sal, geri çağır</dd></div>
+          <div><dt>1</dt><dd>İmza gücünü kullan</dd></div>
+          <div><dt>Q</dt><dd>Yuva Kristali at</dd></div>
+          <div><dt>Tab</dt><dd>Sıradaki yareni çağır</dd></div>
+          <div><dt>H</dt><dd>Yoldaşa şifa meyvesi ver</dd></div>
+          <div><dt>C</dt><dd>Koleksiyon</dd></div>
+          <div><dt>Fare</dt><dd>Kamerayı çevir, yaklaş</dd></div>
         </dl>
       </div>
     </div>
@@ -29,6 +33,56 @@
     <p id="bildirim" class="bildirim gizli" role="status"></p>
     <p id="etkilesim" class="etkilesim gizli"><kbd>E</kbd><span id="etkilesim-metni"></span></p>
     <p id="ipucu" class="ipucu gizli">Kamerayı çevirmek için ekrana tıkla</p>
+
+    <div id="hedef" class="hedef gizli" role="status">
+      <p class="baslik-satiri">
+        <span id="hedef-element" class="element-rengi"></span><span id="hedef-adi" class="ad"></span
+        ><span id="hedef-seviye" class="seviye"></span>
+      </p>
+      <div class="cubuk"><div id="hedef-can" class="cubuk-dolgu"></div></div>
+      <p id="hedef-ipucu" class="hedef-ipucu"></p>
+    </div>
+
+    <div id="yoldas" class="yoldas gizli">
+      <p class="baslik-satiri">
+        <span id="yoldas-element" class="element-rengi"></span><span id="yoldas-adi" class="ad"></span
+        ><span id="yoldas-seviye" class="seviye"></span>
+      </p>
+      <div class="cubuk"><div id="yoldas-can" class="cubuk-dolgu"></div></div>
+      <div class="cubuk ince"><div id="yoldas-deneyim" class="cubuk-dolgu deneyim"></div></div>
+      <p class="yoldas-alt"><span id="yoldas-can-yazisi"></span><span id="yoldas-durum"></span></p>
+      <p class="guc">
+        <kbd>1</kbd><span id="guc-adi"></span
+        ><span class="cubuk ince"><span id="guc-dolgu" class="cubuk-dolgu guc-dolgu"></span></span>
+      </p>
+    </div>
+
+    <p id="canta" class="canta gizli">
+      <span class="canta-kalem" title="Yuva Kristali"><span class="simge kristal"></span><span id="canta-kristal">1</span></span>
+      <span class="canta-kalem" title="Şifa meyvesi"><span class="simge sifa"></span><span id="canta-sifa">0</span></span>
+      <span class="canta-kalem" title="Koleksiyon"><kbd>C</kbd><span id="canta-yaren">0</span></span>
+    </p>
+
+    <div id="sayilar" class="sayilar" aria-hidden="true"></div>
+
+    <section id="koleksiyon" class="pencere gizli" role="dialog" aria-labelledby="koleksiyon-basligi">
+      <p class="ust-yazi">İzci Tableti</p>
+      <h2 id="koleksiyon-basligi">Koleksiyon</h2>
+      <p id="koleksiyon-ozeti" class="aciklama"></p>
+      <ol id="koleksiyon-listesi" class="yaren-listesi"></ol>
+      <p class="pencere-alt">Yoldaş yapmak için yarene tıkla ya da numarasına bas · <kbd>C</kbd> kapat</p>
+    </section>
+
+    <section id="konusma" class="pencere gizli" role="dialog" aria-labelledby="konusma-basligi">
+      <p id="konusma-ust" class="ust-yazi"></p>
+      <h2 id="konusma-basligi"></h2>
+      <p id="konusma-metni" class="aciklama"></p>
+      <dl id="konusma-satirlari" class="tuslar"></dl>
+      <div class="dugmeler">
+        <button id="konusma-onay" type="button"></button>
+        <button id="konusma-kapat" type="button" class="ikincil">Kapat <kbd>Esc</kbd></button>
+      </div>
+    </section>
 
     <section id="yaren-karti" class="yaren-karti gizli" role="dialog" aria-labelledby="yaren-adi">
       <p class="element"><span id="yaren-element-rengi" class="element-rengi"></span><span id="yaren-element"></span></p>
