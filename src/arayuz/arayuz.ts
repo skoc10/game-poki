@@ -98,6 +98,7 @@ export class Arayuz {
   private readonly hedefPaneli = bul<HTMLDivElement>("hedef");
   private readonly canta = bul<HTMLParagraphElement>("canta");
   private readonly sayilar = bul<HTMLDivElement>("sayilar");
+  private sinemaSayaci = 0;
   private readonly koleksiyon = bul<HTMLElement>("koleksiyon");
   private readonly konusma = bul<HTMLElement>("konusma");
 
@@ -224,6 +225,23 @@ export class Arayuz {
     bul("canta-kristal").textContent = String(icerik.kristal);
     bul("canta-sifa").textContent = String(icerik.sifa);
     bul("canta-yaren").textContent = String(icerik.yaren);
+  }
+
+  /** Ekranı bir an için parlatır: güçlü darbelerde beyaz, bize gelen darbede kırmızı. */
+  parla(tur: "beyaz" | "kirmizi"): void {
+    const eleman = bul("parlama");
+    eleman.className = "parlama";
+    // Sınıf yeniden eklenmeden önce çizim tetiklenir ki canlandırma baştan oynasın.
+    void eleman.offsetWidth;
+    eleman.classList.add(tur, "oynuyor");
+  }
+
+  /** Ekranın altına ve üstüne sinema şeritleri indirir; verilen süre sonunda kaldırır. */
+  sinema(sure: number): void {
+    const eleman = bul("seritler");
+    eleman.classList.add("acik");
+    window.clearTimeout(this.sinemaSayaci);
+    this.sinemaSayaci = window.setTimeout(() => eleman.classList.remove("acik"), sure * 1000);
   }
 
   /** Ekranın verilen noktasında yükselip kaybolan bir sayı ya da kısa yazı gösterir. */

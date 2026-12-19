@@ -15,6 +15,8 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 - Bir yarene bakıp `F` ile yoldaşını dövüşe salıyorsun; `1` imza gücünü attırır (Su Çarkı, Kor Yuvarlağı, Filiz Oku). Zayıflayan yarene `Q` ile Yuva Kristali atıp koleksiyonuna katıyorsun. Başta tek kristalin var; tutmazsa kristal geri döner.
 - Her yarenin seviyesi ayrıdır; dövüşen yaren deneyim kazanır, seviye atladıkça güçlenir. Bayılan yaren bir süre dinlenir; `Tab` sıradaki yareni çağırır.
 - Her türün üç evrim kademesi var: yaren 8. ve 16. seviyede evrilir (Çarkıl → Çağıl → Girdabıl gibi); adı değişir, boyu büyür, özellikleri ve imza gücü artar.
+- Dövüşler ağırlık kazandı: imza gücünden önce güç toplama, darbede geri savrulma ve sersemleme, kıvılcım, şok halkası ve toz, kamera sarsıntısı, güçlü darbelerde ve bayıltan vuruşta ağır çekim.
+- Sesler tarayıcıda o anda üretilir (dosya yok): vuruş, güç, kristal, seviye, evrim, zafer.
 - Haritada üç oba (evler, köy ateşi, armağan veren ev sahipleri) ve iki arena var. Arenaya yeterince yarenin varsa girersin; bekçinin yarenlerini sırayla yenince Yuva Kristali ve şifa meyvesi kazanırsın.
 
 Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).

@@ -205,6 +205,16 @@ export class Yaren {
     this.niyet = { x, z, hiz };
   }
 
+  /**
+   * Serbest yareni verilen yöne doğru iter: darbenin geri savurması. Hızı
+   * sonraki karelerde kendiliğinden söner.
+   */
+  savrul(yonX: number, yonZ: number, hiz: number): void {
+    if (this.durum !== "serbest") return;
+    this.hizX = yonX * hiz;
+    this.hizZ = yonZ * hiz;
+  }
+
   /** Serbest yaren dururken bu noktaya bakar; `govdeyle` verilirse gövdesini de hemen çevirir. */
   yuzunuDon(x: number, z: number, govdeyle = false): void {
     this.bakis = { x, z, govdeyle };

@@ -1,9 +1,11 @@
 import { MeshBuilder, TransformNode, type Scene } from "@babylonjs/core";
 import { isiyanRenk } from "../cekirdek/malzeme";
+import { ses } from "../cekirdek/ses";
+import { akis } from "../cekirdek/zamanAkisi";
 import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import type { Yaren } from "../varliklar/yaren";
-import { patlama } from "./efektler";
+import { halka, kivilcim, parlama, patlama } from "./efektler";
 
 const UCUS_SURESI = 0.55;
 const CEKME_SURESI = 0.4;
@@ -52,6 +54,9 @@ export class KristalAtisi {
   private sure = 0;
   private readonly bas: Nokta3;
   private yer: Nokta3;
+  /** Kaç sallanışın sesi çalındı. */
+  private sallanti = 0;
+  private gerilimVerildi = false;
 
   /**
    * @param cikis Kristalin elden çıktığı nokta.
@@ -70,6 +75,7 @@ export class KristalAtisi {
     this.yer = { ...cikis };
     this.kristal = kristalModeli(sahne);
     this.kristal.position.set(cikis.x, cikis.y, cikis.z);
+    ses.kristalAtisi();
   }
 
   guncelle(dt: number): void {
@@ -88,6 +94,8 @@ export class KristalAtisi {
       this.kristal.rotation.y += dt * 9;
       if (t >= 1) {
         patlama(this.sahne, konum.x, konum.y, konum.z, KRISTAL_RENGI, 22);
+        parlama(this.sahne, konum.x, konum.y, konum.z, KRISTAL_RENGI, 1.4);
+        ses.kristalCekisi();
         this.gec("cekme");
       }
     } else if (this.asama === "cekme") {
@@ -108,14 +116,29 @@ export class KristalAtisi {
       const salinim = Math.sin(t * Math.PI * 4) * (1 - t * 0.4);
       this.kristal.rotation.z = salinim * 0.55;
       konum.y = this.yer.y + Math.abs(salinim) * 0.12;
+      // Dört yana yatışın her birinde bir tıkırtı duyulur.
+      if (t * 4 > this.sallanti + 0.5 && this.sallanti < 4) {
+        this.sallanti += 1;
+        ses.kristalSallantisi();
+      }
+      // Son sallanışta zaman ağırlaşır: tutacak mı, çıkacak mı?
+      if (t > 0.72 && !this.gerilimVerildi) {
+        this.gerilimVerildi = true;
+        akis.agirCekim(0.4, 0.42);
+      }
       if (t >= 1) {
         this.kristal.rotation.z = 0;
         this.sonuc = this.tutacak ? "tuttu" : "cikti";
         if (this.tutacak) {
           patlama(this.sahne, konum.x, konum.y + 0.2, konum.z, KUSAK_RENGI, 34, 1.2);
+          kivilcim(this.sahne, konum.x, konum.y + 0.2, konum.z, KUSAK_RENGI, 30, 0.8);
+          halka(this.sahne, konum.x, konum.y, konum.z, KUSAK_RENGI, 1.3, 0.5);
+          ses.yakalandi();
           this.gec("donus");
         } else {
           patlama(this.sahne, konum.x, konum.y + 0.2, konum.z, [1, 1, 1], 26, 1.2);
+          parlama(this.sahne, konum.x, konum.y + 0.2, konum.z, [1, 1, 1], 1.3);
+          ses.kristaldenCikis(false);
           this.gec("cikma");
         }
       }
