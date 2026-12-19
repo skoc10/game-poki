@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yaren Yolu</title>
+  </head>
+  <body>
+    <canvas id="tuval"></canvas>
+
+    <div id="baslangic" class="perde">
+      <div class="kart">
+        <p class="ust-yazi">Usta Ocağı · A1</p>
+        <h1>Yaren Yolu</h1>
+        <p class="aciklama">Usta Ocağı'nda üç yaren seni bekliyor. Biriyle tanış, yoldaşını seç ve yola çık.</p>
+        <button id="basla" type="button">Başla</button>
+        <dl class="tuslar">
+          <div><dt>W A S D</dt><dd>Yürü</dd></div>
+          <div><dt>Shift</dt><dd>Koş</dd></div>
+          <div><dt>E</dt><dd>Yarenle tanış</dd></div>
+          <div><dt>Fare</dt><dd>Kamerayı çevir</dd></div>
+          <div><dt>Tekerlek</dt><dd>Yaklaş, uzaklaş</dd></div>
+          <div><dt>Esc</dt><dd>Fareyi serbest bırak</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <p id="gorev" class="gorev gizli"><span class="gorev-etiketi">Görev</span><span id="gorev-metni"></span></p>
+    <p id="bildirim" class="bildirim gizli" role="status"></p>
+    <p id="etkilesim" class="etkilesim gizli"><kbd>E</kbd><span id="etkilesim-metni"></span></p>
+    <p id="ipucu" class="ipucu gizli">Kamerayı çevirmek için ekrana tıkla</p>
+
+    <section id="yaren-karti" class="yaren-karti gizli" role="dialog" aria-labelledby="yaren-adi">
+      <p class="element"><span id="yaren-element-rengi" class="element-rengi"></span><span id="yaren-element"></span></p>
+      <h2 id="yaren-adi"></h2>
+      <p id="yaren-tanimi" class="aciklama"></p>
+      <dl class="tuslar">
+        <div><dt>Huy</dt><dd id="yaren-huyu"></dd></div>
+        <div><dt>İmza gücü</dt><dd id="yaren-gucu"></dd></div>
+      </dl>
+      <div class="dugmeler">
+        <button id="yaren-sec" type="button">Yoldaşım olsun <kbd>Enter</kbd></button>
+        <button id="yaren-vazgec" type="button" class="ikincil">Vazgeç <kbd>Esc</kbd></button>
+      </div>
+    </section>
+
+    <pre id="hata-ayiklama" class="hata-ayiklama gizli"></pre>
+    <div id="hata" class="perde gizli">
+      <div class="kart">
+        <h1>Bir sorun çıktı</h1>
+        <p id="hata-metni" class="aciklama"></p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
