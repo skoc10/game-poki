@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ALAN_YARICAPI, Arazi, GOL } from "./arazi";
+import { ALAN_YARICAPI, Arazi, DUNYA_YARICAPI, GOL } from "./arazi";
 import { EngelIzgarasi } from "./carpisma";
-import { YAYA_SINIRI, gecilebilir, hareketCozumle } from "./hareket";
+import { HAVA_SINIRI, KARA_SINIRI, SU_SINIRI, YAYA_SINIRI, gecilebilir, hareketCozumle } from "./hareket";
 
 const arazi = new Arazi();
 const R = 0.32;
@@ -48,22 +48,41 @@ describe("hareket", () => {
     expect(gecilebilir(arazi, GOL.x - 10, GOL.z, GOL.x - 10.1, GOL.z, sinir)).toBe(true);
   });
 
-  it("alanın dışına çıkmaz", () => {
-    for (const [yonX, yonZ] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0.7, -0.7],
-    ] as const) {
-      const varilan = yurut(new EngelIzgarasi(), yonX * 95, yonZ * 95, yonX, yonZ, 400);
-      expect(Math.hypot(varilan.x, varilan.z)).toBeLessThanOrEqual(ALAN_YARICAPI + 1e-6);
+  it("Çayırova'nın dışına, Dış Yaban'a yürünür", () => {
+    // Batıya doğru yürüyen yaya sırtı aşar.
+    let konum = { x: -(ALAN_YARICAPI - 10), z: 0 };
+    for (let i = 0; i < 800; i++) {
+      konum = hareketCozumle(arazi, new EngelIzgarasi(), konum.x, konum.z, konum.x - 0.1, konum.z, R);
     }
+    expect(Math.hypot(konum.x, konum.z)).toBeGreaterThan(ALAN_YARICAPI + 40);
   });
 
-  it("alanın dışında kalan varlık içeri dönebilir", () => {
-    const disarida = ALAN_YARICAPI + 2;
-    expect(gecilebilir(arazi, disarida, 0, disarida + 0.1, 0, YAYA_SINIRI)).toBe(false);
-    expect(gecilebilir(arazi, disarida, 0, disarida - 0.1, 0, { ...YAYA_SINIRI, azamiTirmanma: 99 })).toBe(true);
+  it("yaya denize açılamaz, deniz yareni açılır ama dünyanın dışına çıkamaz", () => {
+    // Kıyıdan açığa doğru: yaya sığlıkta kalır.
+    let yaya = { x: -230, z: 0 };
+    let yuzen = { x: -230, z: 0 };
+    const bos = new EngelIzgarasi();
+    for (let i = 0; i < 2600; i++) {
+      yaya = hareketCozumle(arazi, bos, yaya.x, yaya.z, yaya.x - 0.1, yaya.z, R, YAYA_SINIRI);
+      yuzen = hareketCozumle(arazi, bos, yuzen.x, yuzen.z, yuzen.x - 0.1, yuzen.z, R, SU_SINIRI);
+    }
+    expect(arazi.suDerinligi(yaya.x, yaya.z)).toBeLessThanOrEqual(YAYA_SINIRI.azamiSuDerinligi + 1e-6);
+    expect(arazi.suDerinligi(yuzen.x, yuzen.z)).toBeGreaterThan(3);
+    expect(Math.hypot(yuzen.x, yuzen.z)).toBeLessThanOrEqual(DUNYA_YARICAPI + 1e-6);
+    expect(Math.hypot(yuzen.x, yuzen.z)).toBeGreaterThan(DUNYA_YARICAPI - 1);
+  });
+
+  it("dünyanın dışında kalan varlık içeri dönebilir", () => {
+    const disarida = DUNYA_YARICAPI + 2;
+    expect(gecilebilir(arazi, disarida, 0, disarida + 0.1, 0, HAVA_SINIRI)).toBe(false);
+    expect(gecilebilir(arazi, disarida, 0, disarida - 0.1, 0, HAVA_SINIRI)).toBe(true);
+  });
+
+  it("kara yareni yayadan derine girer, uçan her yerden geçer", () => {
+    expect(KARA_SINIRI.azamiSuDerinligi).toBeGreaterThan(YAYA_SINIRI.azamiSuDerinligi);
+    // Gölün ortasına doğru adım: yaya ve kara yareni giremez, uçan geçer.
+    expect(gecilebilir(arazi, GOL.x - 4, GOL.z, GOL.x - 3.9, GOL.z, KARA_SINIRI)).toBe(false);
+    expect(gecilebilir(arazi, GOL.x - 4, GOL.z, GOL.x - 3.9, GOL.z, HAVA_SINIRI)).toBe(true);
   });
 
   it("fazla dik yamaca tırmanmaz", () => {

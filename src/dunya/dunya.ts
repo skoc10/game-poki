@@ -6,10 +6,11 @@ import {
   type Mesh,
   type Scene,
 } from "@babylonjs/core";
-import { ARAZI_BOYUTU, Arazi, SU_SEVIYESI } from "./arazi";
+import { Arazi, SU_SEVIYESI } from "./arazi";
 import { araziAgiOlustur } from "./araziAgi";
 import { bitkiOrnekleri } from "./bitkiOrtusu";
 import { EngelIzgarasi } from "./carpisma";
+import { disYerlesimUret } from "./disYaban";
 import { dekorEngelleri, dekorOrnekleri } from "./dekorDuzeni";
 import { gokyuzuOlustur, isiklariKur } from "./gokyuzu";
 import type { ModelKutuphanesi } from "./modelKutuphanesi";
@@ -19,7 +20,8 @@ import { yapiEngelleri, yapiOrnekleri } from "./yapiDuzeni";
 import { ENGEL_YARICAPI, yerlesimUret, type Yerlesim } from "./yerlesim";
 
 function suOlustur(sahne: Scene): Mesh {
-  const su = MeshBuilder.CreateGround("su", { width: ARAZI_BOYUTU, height: ARAZI_BOYUTU }, sahne);
+  // Deniz ufka kadar uzanır; arazinin kenarı suyun altında kaldığı için görünmez.
+  const su = MeshBuilder.CreateGround("su", { width: 3200, height: 3200 }, sahne);
   su.position.y = SU_SEVIYESI;
   const malzeme = new StandardMaterial("suMalzemesi", sahne);
   malzeme.diffuseColor = new Color3(0.2, 0.52, 0.72);
@@ -31,7 +33,7 @@ function suOlustur(sahne: Scene): Mesh {
   return su;
 }
 
-/** Deneme alanı: arazi, su, gökyüzü, ışıklar, bitki örtüsü, süsler ve engeller. */
+/** Oyunun dünyası: ada, deniz, su, gökyüzü, ışıklar, bitki örtüsü, süsler ve engeller. */
 export class Dunya {
   readonly arazi = new Arazi();
   readonly engeller = new EngelIzgarasi();
@@ -53,7 +55,7 @@ export class Dunya {
     this.su = suOlustur(sahne);
     this.ustaOcagi = new UstaOcagi(sahne, this.arazi, this.engeller, this.golgeler);
 
-    this.yerlesimler = yerlesimUret(this.arazi);
+    this.yerlesimler = [...yerlesimUret(this.arazi), ...disYerlesimUret(this.arazi)];
     const dekor = dekorOrnekleri(this.arazi);
     const sudakiler = this.yerlesimler.filter((yer) => yer.tur === "nilufer");
     const karadakiler = this.yerlesimler.filter((yer) => yer.tur !== "nilufer");

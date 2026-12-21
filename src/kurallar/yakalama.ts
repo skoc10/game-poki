@@ -3,6 +3,8 @@ import type { Mizac } from "../veri/yarenler";
 
 /** Yırtıcı yarenin canı bu oranın üstündeyken Yuva Kristali'ni her zaman kırar. */
 export const YIRTICI_ESIGI = 0.4;
+/** Dev yaren ancak canı bu oranın altına inince kristale sığar. */
+export const DEV_ESIGI = 0.3;
 /** Ne kadar zayıflatılırsa zayıflatılsın tutma olasılığı bunu geçmez. */
 export const AZAMI_OLASILIK = 0.95;
 
@@ -12,6 +14,7 @@ const MIZAC_CARPANI: Record<Mizac, number> = {
   urkek: 1,
   inatci: 0.8,
   yirtici: 0.85,
+  dev: 0.6,
 };
 
 export interface YakalamaGirdisi {
@@ -24,8 +27,9 @@ export interface YakalamaGirdisi {
   mizac: Mizac;
 }
 
-/** Yırtıcı yaren bu canla kristali kırıp çıkar mı? */
+/** Yırtıcı ya da dev yaren bu canla kristali kırıp çıkar mı? */
 export function kristaliKirarMi(mizac: Mizac, canOrani: number): boolean {
+  if (mizac === "dev") return canOrani > DEV_ESIGI;
   return mizac === "yirtici" && canOrani > YIRTICI_ESIGI;
 }
 

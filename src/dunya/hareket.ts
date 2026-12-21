@@ -1,4 +1,4 @@
-import { ALAN_YARICAPI, SU_SEVIYESI, type Arazi } from "./arazi";
+import { DUNYA_YARICAPI, SU_SEVIYESI, type Arazi } from "./arazi";
 import type { EngelIzgarasi } from "./carpisma";
 
 /** Bir varlığın arazide nereye kadar gidebileceğini belirleyen sınırlar. */
@@ -15,6 +15,24 @@ export const YAYA_SINIRI: HareketSiniri = {
   azamiTirmanma: 1.1,
 };
 
+/** Karada yaşayan yarenler: bata çıka yürür, kısa bir suyu yüzerek geçer. */
+export const KARA_SINIRI: HareketSiniri = {
+  azamiSuDerinligi: 1.6,
+  azamiTirmanma: 1.3,
+};
+
+/** Deniz yarenleri: her derinlikte yüzer, karaya da çıkar. */
+export const SU_SINIRI: HareketSiniri = {
+  azamiSuDerinligi: Infinity,
+  azamiTirmanma: 1.3,
+};
+
+/** Uçan yarenler: suyun ve yamaçların üstünden geçer. */
+export const HAVA_SINIRI: HareketSiniri = {
+  azamiSuDerinligi: Infinity,
+  azamiTirmanma: Infinity,
+};
+
 /** (x0, z0) noktasından (x1, z1) noktasına adım atılabilir mi? */
 export function gecilebilir(
   arazi: Arazi,
@@ -24,9 +42,9 @@ export function gecilebilir(
   z1: number,
   sinir: HareketSiniri,
 ): boolean {
-  // Alanın dışına çıkılmaz; dışarıda kalan ise içeri doğru dönebilir.
+  // Dünyanın dışına çıkılmaz; dışarıda kalan ise içeri doğru dönebilir.
   const yeniUzaklik = Math.hypot(x1, z1);
-  if (yeniUzaklik > ALAN_YARICAPI && yeniUzaklik >= Math.hypot(x0, z0)) return false;
+  if (yeniUzaklik > DUNYA_YARICAPI && yeniUzaklik >= Math.hypot(x0, z0)) return false;
 
   const y0 = arazi.yukseklik(x0, z0);
   const y1 = arazi.yukseklik(x1, z1);

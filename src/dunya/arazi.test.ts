@@ -3,6 +3,11 @@ import {
   ALAN_YARICAPI,
   ARAZI_BOYUTU,
   Arazi,
+  DUNYA_YARICAPI,
+  KIYI_YARICAPI,
+  KOY,
+  YAYLA,
+  kiyiUzakligi,
   BASLANGIC,
   GOL,
   HUCRE_BOYU,
@@ -12,6 +17,8 @@ import {
   hamYukseklik,
   yolUzakligi,
 } from "./arazi";
+
+import { YAYA_SINIRI } from "./hareket";
 
 const arazi = new Arazi();
 
@@ -62,11 +69,35 @@ describe("arazi", () => {
     expect(arazi.suDerinligi(GOL.x - GOL.r * 1.4, GOL.z)).toBeLessThan(arazi.suDerinligi(GOL.x, GOL.z));
   });
 
-  it("alanın dışında sınır tepeleri yükselir", () => {
-    for (let aci = 0; aci < Math.PI * 2; aci += Math.PI / 6) {
-      const uzak = ALAN_YARICAPI + 30;
-      expect(arazi.yukseklik(Math.cos(aci) * uzak, Math.sin(aci) * uzak)).toBeGreaterThan(10);
+  it("Çayırova'nın çevresindeki sırt her yönden aşılabilir", () => {
+    for (let aci = 0; aci < Math.PI * 2; aci += Math.PI / 12) {
+      for (let uzak = ALAN_YARICAPI - 10; uzak < ALAN_YARICAPI + 80; uzak += 2) {
+        const x = Math.cos(aci) * uzak;
+        const z = Math.sin(aci) * uzak;
+        // Koyun suyuna inen yön dışında sırt kurudur ve yürünecek kadar yatıktır.
+        expect(arazi.egim(x, z), `${x},${z}`).toBeLessThan(YAYA_SINIRI.azamiTirmanma);
+      }
     }
+  });
+
+  it("ada denizle çevrilidir", () => {
+    for (let aci = 0; aci < Math.PI * 2; aci += Math.PI / 12) {
+      const yonX = Math.cos(aci);
+      const yonZ = Math.sin(aci);
+      const kiyi = kiyiUzakligi(yonX, yonZ);
+      // Kıyının epey içi karadır (koy dışında), açığı derin denizdir.
+      expect(arazi.suDerinligi(yonX * (kiyi + 40), yonZ * (kiyi + 40))).toBeGreaterThan(3);
+      expect(arazi.suDerinligi(yonX * DUNYA_YARICAPI, yonZ * DUNYA_YARICAPI)).toBeGreaterThan(3);
+    }
+    expect(KIYI_YARICAPI + 35).toBeLessThan(DUNYA_YARICAPI);
+    expect(DUNYA_YARICAPI).toBeLessThan(ARAZI_BOYUTU / 2);
+  });
+
+  it("koy derin sudur, yayla yüksektir", () => {
+    expect(arazi.suDerinligi(KOY.x, KOY.z)).toBeGreaterThan(3);
+    expect(arazi.yukseklik(YAYLA.x, YAYLA.z)).toBeGreaterThan(14);
+    // Koy Çayırova'ya taşmaz.
+    expect(Math.hypot(KOY.x, KOY.z) - KOY.r * 1.15).toBeGreaterThan(ALAN_YARICAPI + 20);
   });
 
   it("ızgaranın dışındaki noktalar kenara sıkıştırılır", () => {

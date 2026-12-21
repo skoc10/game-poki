@@ -3,10 +3,12 @@ import type { Scene } from "@babylonjs/core";
 import { aciFarki, kistir, yumusatma } from "../cekirdek/matematik";
 import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
-import { hareketCozumle } from "../dunya/hareket";
-import { bireyOlustur, type YarenBireyi } from "../kurallar/birey";
+import { EngelIzgarasi } from "../dunya/carpisma";
+import { HAVA_SINIRI, KARA_SINIRI, SU_SINIRI, hareketCozumle, type HareketSiniri } from "../dunya/hareket";
+import { bireyOlustur, gucCarpani, type YarenBireyi } from "../kurallar/birey";
+import { bilinenGucSayisi, turunGucleri } from "../veri/gucler";
 import { IzTakibi } from "../kurallar/izTakibi";
-import type { YarenTuru } from "../veri/yarenler";
+import type { GucTanimi, YarenTuru } from "../veri/yarenler";
 import { YarenModeli } from "./yarenModeli";
 
 /**
@@ -50,6 +52,13 @@ const INIS_UZAKLIGI = 1.0;
 /** İndiği yer lidere bundan yakın olmamalı (metre). */
 const LIDERE_EN_AZ_UZAKLIK = 0.8;
 
+/** Yüksekten uçan yaren ağaçlara ve kayalara takılmaz. */
+const BOS_ENGELLER = new EngelIzgarasi();
+/** Bu yüksekliğin üstünde uçan yaren engellerin üstünden geçer (metre). */
+const ENGEL_USTU = 2.4;
+/** Uçan yarenin dövüşürken ve eğitmenini izlerken yerden yüksekliği (metre). */
+const ALCAK_UCUS = 0.55;
+
 /** Dünyadaki bir yaren: modeli, durumu ve hareketi. */
 export class Yaren {
   x: number;
@@ -63,6 +72,12 @@ export class Yaren {
   birey: YarenBireyi;
   /** Bayıldı mı; bayılan yaren kıpırdamaz. */
   baygin = false;
+  /** Uçan yaren alçaktan mı uçsun; dövüşte rakibiyle aynı hizaya iner. */
+  alcakUcus = false;
+  /** Yerden o anki yüksekliği (metre); yalnızca uçan türlerde sıfırdan büyüktür. */
+  irtifa = 0;
+  /** Arazide nereye kadar gidebildiği: karada yürüyen, yüzen ya da uçan. */
+  private readonly sinir: HareketSiniri;
   /** Bu yarenin türünün ölçüsüne göre boyu; sürüdekiler birbirinden biraz farklıdır. */
   private readonly tabanOlcek: number;
   /** Evrim kademesinin boy çarpanı; evrilince yeni değerine doğru ağır ağır büyür. */
@@ -100,6 +115,7 @@ export class Yaren {
     this.yon = yon;
     this.beklemeYonu = yon;
     this.birey = secenekler.birey ?? bireyOlustur(0, tur.kimlik, 1);
+    this.sinir = tur.yasam === "hava" ? HAVA_SINIRI : tur.yasam === "su" ? SU_SINIRI : KARA_SINIRI;
     this.tabanOlcek = secenekler.olcek ?? 1;
     this.kademeBoyu = kademe(this.birey.tur, this.birey.seviye).boy;
     this.model = new YarenModeli(sahne, tur, dunya.golgeler, secenekler.zamanKaymasi);
@@ -151,6 +167,23 @@ export class Yaren {
   /** İmza gücünün hasarına evrim kademesinden gelen çarpan. */
   get gucCarpani(): number {
     return kademe(this.birey.tur, this.birey.seviye).guc;
+  }
+
+  /** Yarenin o anki seviyesinde bildiği güçler: imza gücü ve elementinden öğrendikleri. */
+  get gucler(): readonly GucTanimi[] {
+    return turunGucleri(this.tur).slice(0, bilinenGucSayisi(this.birey.seviye));
+  }
+
+  /** Verilen sıradaki gücün o anki adı; evrim sıfatı yalnızca imza gücüne eklenir. */
+  gucunAdi(sira: number): string {
+    const guc = turunGucleri(this.tur)[sira];
+    if (!guc) return "";
+    return sira === 0 ? this.gucAdi : guc.ad;
+  }
+
+  /** Verilen sıradaki gücün hasar çarpanı: evrim kademesi ve gücün kendi kademesi. */
+  gucununCarpani(sira: number): number {
+    return gucCarpani(this.birey, sira);
   }
 
   /** Çarpışma yarıçapı (metre). */
@@ -227,7 +260,7 @@ export class Yaren {
     this.hizX = 0;
     this.hizZ = 0;
     this.hiz = 0;
-    this.model.kok.position.set(x, this.zemin() + this.yukseklik, z);
+    this.model.kok.position.set(x, this.zemin() + this.yukseklik + this.irtifa, z);
   }
 
   /** Yaren bayılır: yan yatar, kıpırdamaz. */
@@ -273,14 +306,31 @@ export class Yaren {
     const kok = this.model.kok;
     kok.position.x = this.x;
     kok.position.z = this.z;
-    const hedefY = this.zemin() + this.yukseklik;
+    // Uçan yaren havalanır ve iner; yabanda yüksekten, eğitmeninin yanında ve dövüşte alçaktan uçar.
+    if (this.tur.yasam === "hava") {
+      const havada = !this.baygin && (this.durum === "serbest" || this.durum === "takip");
+      const yuksekten = this.durum === "serbest" && !this.alcakUcus;
+      const hedefIrtifa = havada ? (yuksekten ? (this.tur.ucus ?? 3) : ALCAK_UCUS) : 0;
+      this.irtifa += (hedefIrtifa - this.irtifa) * yumusatma(this.baygin ? 5 : 1.8, dt);
+      this.model.ucuyor = this.irtifa > 0.2;
+    }
+    const hedefY = this.zemin() + this.yukseklik + this.irtifa;
     kok.position.y += (hedefY - kok.position.y) * (this.durum === "iniyor" ? 1 : yumusatma(22, dt));
     kok.rotation.y = this.yon;
     this.model.canlandir(dt, this.hiz);
   }
 
   private zemin(): number {
-    return Math.max(this.dunya.arazi.yukseklik(this.x, this.z), SU_SEVIYESI - 0.3);
+    const arazi = this.dunya.arazi.yukseklik(this.x, this.z);
+    // Deniz yareni suda sırtı dışarıda yüzer; uçan yaren suyun üstünde kalır.
+    if (this.tur.yasam === "su") return Math.max(arazi, SU_SEVIYESI - this.tur.gorunum.boy * this.olcek * 0.62);
+    if (this.tur.yasam === "hava") return Math.max(arazi, SU_SEVIYESI);
+    return Math.max(arazi, SU_SEVIYESI - 0.3);
+  }
+
+  /** Yarenin takılabileceği engeller; yüksekten uçan hiçbirine takılmaz. */
+  private get engeller(): EngelIzgarasi {
+    return this.irtifa > ENGEL_USTU ? BOS_ENGELLER : this.dunya.engeller;
   }
 
   /** Lidere doğru olan yön açısı. */
@@ -325,12 +375,13 @@ export class Yaren {
     if (Math.hypot(this.hizX, this.hizZ) > 0.02) {
       const varilan = hareketCozumle(
         this.dunya.arazi,
-        this.dunya.engeller,
+        this.engeller,
         this.x,
         this.z,
         this.x + this.hizX * dt,
         this.z + this.hizZ * dt,
         this.yaricap,
+        this.sinir,
       );
       this.hiz = Math.hypot(varilan.x - this.x, varilan.z - this.z) / dt;
       this.x = varilan.x;
@@ -411,12 +462,13 @@ export class Yaren {
 
     const varilan = hareketCozumle(
       this.dunya.arazi,
-      this.dunya.engeller,
+      this.engeller,
       this.x,
       this.z,
       this.x + this.hizX * dt,
       this.z + this.hizZ * dt,
       this.yaricap,
+      this.sinir,
     );
     this.hiz = Math.hypot(varilan.x - this.x, varilan.z - this.z) / dt;
     this.x = varilan.x;
@@ -449,7 +501,7 @@ export class Yaren {
   }
 
   private liderinYaninaIsinlan(lider: Lider): void {
-    const yer = this.dunya.engeller.cozumle(lider.x + 1.2, lider.z, this.tur.gorunum.yaricap);
+    const yer = this.dunya.engeller.cozumle(lider.x + 1.2 + this.yaricap, lider.z, this.yaricap);
     this.x = yer.x;
     this.z = yer.z;
     this.hizX = 0;
@@ -458,6 +510,6 @@ export class Yaren {
     this.takilmaSuresi = 0;
     this.atlananNokta = 0;
     this.iz.sifirla();
-    this.model.kok.position.y = this.zemin();
+    this.model.kok.position.y = this.zemin() + this.irtifa;
   }
 }

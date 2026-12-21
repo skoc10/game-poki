@@ -91,6 +91,8 @@ export class GucMermisi {
     readonly atan: Yaren,
     readonly hedef: Yaren,
     private readonly efekt: GucEfekti,
+    /** Cismin büyüklüğü; verilmezse atanın evrim kademesine göre belirlenir. */
+    boyut?: number,
   ) {
     const cisim = cisimOlustur(sahne, efekt);
     this.kok = cisim.kok;
@@ -100,7 +102,7 @@ export class GucMermisi {
     this.kok.position.set(cikis.x + Math.sin(atan.yon) * ileri, cikis.y, cikis.z + Math.cos(atan.yon) * ileri);
     this.kok.rotation.y = atan.yon;
     // Evrilmiş yarenin gücü daha iri görünür.
-    this.kok.scaling.setAll(0.4 + atan.gucCarpani * 0.6);
+    this.kok.scaling.setAll(boyut ?? 0.4 + atan.gucCarpani * 0.6);
     this.iz = izBirak(sahne, cisim.aglar[0]!, efekt.iz);
   }
 

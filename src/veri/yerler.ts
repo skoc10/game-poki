@@ -124,7 +124,7 @@ export const OBALAR: readonly ObaTanimi[] = [
       selam: "Hoş geldin evladım! Yolcuya armağansız olmaz; şu şifa meyvelerini heybene koy.",
       ipucu:
         "Ürkek yarenler koşana yaklaşmaz; yanlarına yürüyerek git. Yırtıcıyı ise iyice zayıflatmadan kristal atma, yarar çıkar.",
-      hediye: { sifa: 2 },
+      hediye: { sifa: 2, oz: 2 },
     },
   }),
   oba({
@@ -168,7 +168,7 @@ export const OBALAR: readonly ObaTanimi[] = [
       selam: "Buraya pek uğrayan olmaz. Madem geldin, şu kristal sende dursun; ormanda işine yarar.",
       ipucu:
         "Güneydeki Çıngı'lar yanından geçeni kovalar. Yoldaşın yorgunsa uzaklarından dolan; ocak başında yarenler çabuk dinlenir.",
-      hediye: { kristal: 1 },
+      hediye: { kristal: 1, oz: 2 },
     },
   }),
 ];
@@ -185,8 +185,8 @@ export const ARENALAR: readonly ArenaTanimi[] = [
       { tur: "pitrak", seviye: 3 },
       { tur: "yelpir", seviye: 4 },
     ],
-    odul: { kristal: 3 },
-    tekrarOdulu: { kristal: 1 },
+    odul: { kristal: 3, oz: 4 },
+    tekrarOdulu: { kristal: 1, oz: 1 },
     bekci: {
       ad: "Bekçi Elvan",
       selam: "Çayır Arenası'na hoş geldin. Burada yarenler sırayla, bire bir dövüşür; kazanan eşyasını alır.",
@@ -204,8 +204,8 @@ export const ARENALAR: readonly ArenaTanimi[] = [
       { tur: "yelpir", seviye: 6 },
       { tur: "cingi", seviye: 7 },
     ],
-    odul: { kristal: 4, sifa: 2 },
-    tekrarOdulu: { kristal: 1, sifa: 1 },
+    odul: { kristal: 5, sifa: 2, oz: 6 },
+    tekrarOdulu: { kristal: 2, sifa: 1, oz: 2 },
     bekci: {
       ad: "Bekçi Doruk",
       selam: "Sırtın rüzgârı serttir, yarenlerim de öyle. Dört yareni olan gelsin, gücünü göstersin.",
@@ -230,5 +230,6 @@ export function odulYazisi(odul: Odul): string {
   const parcalar: string[] = [];
   if (odul.kristal) parcalar.push(`${odul.kristal} Yuva Kristali`);
   if (odul.sifa) parcalar.push(`${odul.sifa} şifa meyvesi`);
+  if (odul.oz) parcalar.push(`${odul.oz} Güç Özü`);
   return parcalar.length > 0 ? parcalar.join(", ") : "yok";
 }

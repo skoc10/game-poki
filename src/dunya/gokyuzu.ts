@@ -21,8 +21,8 @@ export function gokyuzuOlustur(sahne: Scene): void {
   sahne.clearColor = new Color4(UFUK.r, UFUK.g, UFUK.b, 1);
   sahne.fogMode = Scene.FOGMODE_LINEAR;
   sahne.fogColor = UFUK;
-  sahne.fogStart = 70;
-  sahne.fogEnd = 300;
+  sahne.fogStart = 95;
+  sahne.fogEnd = 420;
 
   const yaricap = 600;
   const kubbe = MeshBuilder.CreateSphere(

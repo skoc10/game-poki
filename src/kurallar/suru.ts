@@ -101,6 +101,6 @@ export function tepki(mizac: Mizac, uzaklik: number, oyuncuKosuyor: boolean): Te
     if (uzaklik < SALDIRI_MESAFESI) return "saldir";
     return uzaklik < SALDIRI_MESAFESI + 5 ? "bak" : "sakin";
   }
-  if (mizac === "inatci") return uzaklik < FARK_ETME_MESAFESI + 2 ? "bak" : "sakin";
+  if (mizac === "inatci" || mizac === "dev") return uzaklik < FARK_ETME_MESAFESI + 2 ? "bak" : "sakin";
   return uzaklik < FARK_ETME_MESAFESI ? "bak" : "sakin";
 }
