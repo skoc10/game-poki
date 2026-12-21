@@ -144,6 +144,8 @@ Bir alandaki yaren yakalanır ya da bayılırsa, oyuncu oradan uzaklaştıktan b
 
 ### 5.1 Dört yuva
 
+> **Şu anki sürüm:** her yarenin üç gücü vardır (`1` `2` `3`): türünün imza gücü, 6. seviyede öğrenilen seri atış ve 12. seviyede öğrenilen ağır güç; son ikisi elementine göre belirlenir. Güçler kullanımla değil, **Güç Özü** harcanarak geliştirilir (beş kademe, kademe başına +%15 hasar; bedel kademe × 2 öz). Güç Özü yabanıl yarenleri yenmekten (dev: 3), yakalamaktan ve arenalardan gelir. Aşağıdaki dört yuvalı, ustalıklı tasarım A6'nın hedefidir.
+
 Her yarenin dövüşte kullanabileceği dört güç yuvası vardır. Yaren zamanla dörtten fazla güç öğrenir; hangi dördünün takılı olacağını oyuncu dövüş dışında seçer.
 
 ### 5.2 Güçlerin gelişmesi
@@ -207,6 +209,7 @@ Element çarpanı: güçlüyse 1,5; nötrse 1; zayıfsa 0,67.
 
 - **Eğitmen dövüşleri:** rakibe göre değişir. Yol eğitmenleri 1 ya da 2, bölge ustaları ve turnuva rakipleri 3 yarenle dövüşür. Oyuncu dövüş başında aynı sayıda yaren seçer.
 - **Yabani yarenler:** oyuncu, o an dinlenmede olmayan bütün yarenlerini sırayla kullanabilir.
+- **Destekler (eklendi):** yoldaşın yanına iki destek yaren daha çağrılabilir (`G`; `B` geri alır), yani aynı anda en çok üç yaren dışarıdadır. Yabanıl dövüşlerde üçü birlikte dövüşür: oyuncu yoldaşa komut verir, destekler güçlerini kendileri kullanır. Rakip, en çok canını yakana döner. Yoldaş bayılırsa komut sıradaki desteğe geçer. Birlikte kazanılan dövüşte her yaren deneyimin dörtte üçünü alır. Arenalar bire birdir; destekler girişte kristallerine döner.
 
 ### 6.4 Bitiş, yenilgi ve dinlenme
 
@@ -330,7 +333,19 @@ Arenalar, yaren dövüşlerinin yapıldığı çevrili alanlardır. Her arenanı
 
 ### Haritanın büyüklüğü
 
-Şu anki alan (yaklaşık 210 metre çapında) Çayırova'nın çekirdeğidir. Bölge tamamlanırken harita birkaç katına büyütülecek; obalar ve arenalar bu büyük haritaya yayılacak. Bunun için arazi ve bitki örtüsü parça parça çizilecek (yalnızca oyuncunun çevresi), yoksa kare hızı düşer.
+Çayırova'nın çekirdeği yaklaşık 210 metre çapındadır; obalar ve arenalar buradadır. Çevresindeki alçak sırt aşılınca **Dış Yaban**'a çıkılır: yaklaşık 570 metre çapında bir ada, kuzeyinde karlı yayla, güneydoğusunda koy, dört yanında deniz. Eğitmen dize kadar suya girer; deniz yarenleri açığa, uçanlar her yere gider. Dünyanın sınırı kıyıdan 65 metre kadar açıktadır.
+
+Dış Yaban'ın yarenleri:
+
+| Yaşam | Türler |
+|---|---|
+| Devler (karada) | Dağbaş (Kaya), Ulukök (Filiz), Karlan (Ayaz, yaylada), Gürbuz (Fırtına, yırtıcı sürü) |
+| Deniz | Yunsu (Dalga, sürü), Kıtır (Kaya), Buzgan (Ayaz), Derinbey (Dalga, dev) |
+| Gök | Çırpı (Fırtına, sürü), Korkanat (Kor, yırtıcı), Bulutay (Fırtına, dev) |
+
+Devlerin mizacı ayrıdır: sakin dururlar, saldırılınca karşılık verirler, canları %30'un altına inmeden kristali kırarlar ve tutulmaları zordur. Deniz yarenleri yakalanınca karada da dövüşür. Uçanlar dövüşürken ve yoldaşken alçaktan uçar.
+
+Arazi ve bitki örtüsü şimdilik tek parça çizilir; harita daha da büyürse parça parça çizime geçilecek. Obalar ve arenalar henüz Dış Yaban'a yayılmadı.
 
 Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip, üç bölge ustası ve beş yol eğitmeni. Hepsinin kendi takımı ve tarzı vardır; çoğu turnuvada yeniden karşımıza çıkar.
 
@@ -374,7 +389,8 @@ Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip
 | `Q` | Yuva Kristali at |
 | `F` | Yoldaşı hedefteki yarenin üstüne sal ya da geri çağır |
 | `R` | Bineğe bin, bineğinden in |
-| `1`–`4`, `Boşluk`, `Z`, `Tab` | Dövüş komutları (bkz. 6.1) |
+| `1`–`4`, `Boşluk`, `Z`, `Tab` | Dövüş komutları (bkz. 6.1); şu an `1` `2` `3` |
+| `G` / `B` | Destek yaren çağır / destekleri geri al |
 | `M` | Harita |
 | `Esc` | Menü |
 
@@ -470,6 +486,9 @@ Bu aşamalardan kalanlar:
 
 Daha önceki aşamalardan kalanlar:
 
+- Binek yok: dev ve uçan yarenlere henüz binilemiyor (bkz. 4.5).
+- Dış Yaban'da oba, arena ve eğitmen yok; yalnızca yabanıl yarenler var.
+- Destek yarenlere tek tek komut verilemiyor; güçlerini kendileri seçiyor.
 - Usta Ocağı hâlâ kodla üretiliyor (çatısının ve duvarlarının kaybolması buna bağlı).
 - Seçilmeyen iki yaren odada minderlerinde kalıyor. Onlara ne olacağı (usta mı bakacak, rakip eğitmenler mi alacak) hikâyeyle birlikte belirlenecek.
 - Eğitmenle yoldaş birbirine çarpmıyor; eğitmen yoldaşın içinden geçebiliyor.

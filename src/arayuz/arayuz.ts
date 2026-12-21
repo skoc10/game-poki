@@ -28,9 +28,10 @@ export interface YoldasBilgisi {
   deneyimOrani: number;
   /** "Dövüşte", "Dinleniyor 0:32" gibi kısa durum. */
   durum: string;
-  gucAdi: string;
-  /** İmza gücü ne kadar hazır (0..1). */
-  gucOrani: number;
+  /** Yoldaşın bildiği güçler, tuş sırasıyla. */
+  gucler: ReadonlyArray<{ ad: string; kademe: number; oran: number }>;
+  /** Yoldaşın yanında dışarıda duran destek yarenler. */
+  destekler: ReadonlyArray<{ ad: string; seviye: number; elementRengi: string; canOrani: number }>;
 }
 
 /** Ekranın üstündeki hedef panelinde gösterilenler. */
@@ -55,7 +56,16 @@ export interface KoleksiyonSatiri {
   secilebilir: boolean;
   /** Şifa meyvesi verilebilir mi. */
   sifaVerilebilir: boolean;
+  /** Destek olarak dışarıda mı. */
+  destek: boolean;
+  /** Destek olarak çağrılabilir mi. */
+  cagrilabilir: boolean;
+  /** Bildiği güçler; `bedel` null ise güç son kademededir. */
+  gucler: ReadonlyArray<{ ad: string; kademe: number; bedel: number | null; alinabilir: boolean }>;
 }
+
+/** Güç kademesinin yazılışı: I, II, III... */
+const KADEME_YAZISI = ["", "I", "II", "III", "IV", "V"];
 
 /** Konuşma penceresinin içeriği. */
 export interface KonusmaBilgisi {
@@ -184,7 +194,9 @@ export class Arayuz {
 
   /** Yoldaş panelini günceller; null verilirse gizler. Her karede çağrılabilir. */
   yoldasGoster(bilgi: YoldasBilgisi | null): void {
-    const ozet = bilgi ? JSON.stringify({ ...bilgi, gucOrani: Math.round(bilgi.gucOrani * 50) }) : "";
+    const ozet = bilgi
+      ? JSON.stringify({ ...bilgi, gucler: bilgi.gucler.map((guc) => ({ ...guc, oran: Math.round(guc.oran * 50) })) })
+      : "";
     if (ozet === this.sonYoldas) return;
     this.sonYoldas = ozet;
     this.yoldasPaneli.classList.toggle("gizli", bilgi === null);
@@ -196,9 +208,52 @@ export class Arayuz {
     this.cubukAyarla(bul("yoldas-deneyim"), bilgi.deneyimOrani, false);
     bul("yoldas-can-yazisi").textContent = bilgi.canYazisi;
     bul("yoldas-durum").textContent = bilgi.durum;
-    bul("guc-adi").textContent = bilgi.gucAdi;
-    this.cubukAyarla(bul("guc-dolgu"), bilgi.gucOrani, false);
-    bul("guc-adi").parentElement?.classList.toggle("hazir-degil", bilgi.gucOrani < 1);
+    bul("gucler").replaceChildren(
+      ...bilgi.gucler.map((guc, sira) => {
+        const satir = document.createElement("p");
+        satir.className = `guc${guc.oran < 1 ? " hazir-degil" : ""}`;
+        const tus = document.createElement("kbd");
+        tus.textContent = String(sira + 1);
+        const ad = document.createElement("span");
+        ad.textContent = guc.ad;
+        if (guc.kademe > 1) {
+          const kademe = document.createElement("span");
+          kademe.className = "guc-kademesi";
+          kademe.textContent = KADEME_YAZISI[guc.kademe] ?? String(guc.kademe);
+          ad.append(kademe);
+        }
+        const cubuk = document.createElement("span");
+        cubuk.className = "cubuk ince";
+        const dolgu = document.createElement("span");
+        dolgu.className = "cubuk-dolgu guc-dolgu";
+        this.cubukAyarla(dolgu, guc.oran, false);
+        cubuk.append(dolgu);
+        satir.append(tus, ad, cubuk);
+        return satir;
+      }),
+    );
+    bul("destekler").replaceChildren(
+      ...bilgi.destekler.map((destek) => {
+        const satir = document.createElement("p");
+        satir.className = "destek";
+        const renk = document.createElement("span");
+        renk.className = "element-rengi";
+        renk.style.background = destek.elementRengi;
+        const ad = document.createElement("span");
+        ad.textContent = destek.ad;
+        const seviye = document.createElement("span");
+        seviye.className = "seviye";
+        seviye.textContent = `Sv ${destek.seviye}`;
+        const cubuk = document.createElement("span");
+        cubuk.className = "cubuk";
+        const dolgu = document.createElement("span");
+        dolgu.className = "cubuk-dolgu";
+        this.cubukAyarla(dolgu, destek.canOrani, true);
+        cubuk.append(dolgu);
+        satir.append(renk, ad, seviye, cubuk);
+        return satir;
+      }),
+    );
   }
 
   /** Hedef panelini günceller; null verilirse gizler. Her karede çağrılabilir. */
@@ -216,14 +271,15 @@ export class Arayuz {
   }
 
   /** Çantadaki eşya sayılarını yazar; null verilirse çantayı gizler. */
-  cantaGoster(icerik: { kristal: number; sifa: number; yaren: number } | null): void {
-    const ozet = icerik ? `${icerik.kristal}/${icerik.sifa}/${icerik.yaren}` : "";
+  cantaGoster(icerik: { kristal: number; sifa: number; oz: number; yaren: number } | null): void {
+    const ozet = icerik ? `${icerik.kristal}/${icerik.sifa}/${icerik.oz}/${icerik.yaren}` : "";
     if (ozet === this.sonCanta) return;
     this.sonCanta = ozet;
     this.canta.classList.toggle("gizli", icerik === null);
     if (!icerik) return;
     bul("canta-kristal").textContent = String(icerik.kristal);
     bul("canta-sifa").textContent = String(icerik.sifa);
+    bul("canta-oz").textContent = String(icerik.oz);
     bul("canta-yaren").textContent = String(icerik.yaren);
   }
 
@@ -257,13 +313,21 @@ export class Arayuz {
 
   /**
    * Koleksiyon penceresini açar ya da içeriğini yeniler.
-   * @param islevler Bir yarene tıklanınca `sec`, şifa düğmesine basılınca `sifa` çağrılır.
+   * @param islevler Bir yarene tıklanınca `sec`, şifa düğmesine basılınca `sifa`, destek
+   *   düğmesine basılınca `destek`, bir gücün düğmesine basılınca `gelistir` çağrılır.
    */
   koleksiyonAc(
     ozet: string,
     satirlar: ReadonlyArray<KoleksiyonSatiri>,
-    islevler: { sec: (no: number) => void; sifa: (no: number) => void },
+    islevler: {
+      sec: (no: number) => void;
+      sifa: (no: number) => void;
+      destek: (no: number) => void;
+      gelistir: (no: number, sira: number) => void;
+    },
   ): void {
+    // İçerik yenilenirken liste başa sarmasın.
+    const kaydirma = bul("koleksiyon-listesi").scrollTop;
     bul("koleksiyon-ozeti").textContent = ozet;
     const liste = bul<HTMLOListElement>("koleksiyon-listesi");
     liste.replaceChildren(
@@ -309,9 +373,35 @@ export class Arayuz {
           sifa.addEventListener("click", () => islevler.sifa(satir.no));
           madde.append(sifa);
         }
+        if (satir.destek || satir.cagrilabilir) {
+          const destek = document.createElement("button");
+          destek.type = "button";
+          destek.className = "ikincil sifa-dugmesi";
+          destek.textContent = satir.destek ? "Geri al" : "Sahaya çağır";
+          destek.addEventListener("click", () => islevler.destek(satir.no));
+          madde.append(destek);
+        }
+        const gucler = document.createElement("div");
+        gucler.className = "guc-satirlari";
+        satir.gucler.forEach((guc, gucSirasi) => {
+          const gelistir = document.createElement("button");
+          gelistir.type = "button";
+          gelistir.className = "ikincil guc-dugmesi";
+          gelistir.disabled = !guc.alinabilir;
+          gelistir.title = guc.bedel === null ? "Son kademede" : `Geliştir: ${guc.bedel} Güç Özü`;
+          gelistir.append(`${guc.ad} ${KADEME_YAZISI[guc.kademe] ?? guc.kademe}`);
+          const bedel = document.createElement("span");
+          bedel.className = "bedel";
+          bedel.textContent = guc.bedel === null ? "tam" : `▲ ${guc.bedel} öz`;
+          gelistir.append(bedel);
+          gelistir.addEventListener("click", () => islevler.gelistir(satir.no, gucSirasi));
+          gucler.append(gelistir);
+        });
+        madde.append(gucler);
         return madde;
       }),
     );
+    liste.scrollTop = kaydirma;
     this.koleksiyon.classList.remove("gizli");
   }
 

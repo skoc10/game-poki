@@ -8,7 +8,7 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 
 ## Durum
 
-**A2–A5'in ilk sürümü tamamlandı: yabanıl yarenler, dövüş ve yakalama, seviyeler, evler ve arenalar.**
+**A2–A5'in ilk sürümü ve Dış Yaban genişlemesi tamamlandı: ada, deniz, devler, deniz ve gök yarenleri, üç güç, güç geliştirme, aynı anda üç yaren.**
 
 - Oyun Usta Ocağı'nda başlıyor: üç başlangıç yareni (Korpul, Çarkıl, Tomur) minderlerinde bekliyor. Yanlarına gidip `E` ile tanışıyor, birini yoldaş seçiyorsun.
 - Çayırova'da dört yabanıl tür dolaşıyor: Pıtrak ve Yelpir sürü halinde, Tıkır ve Çıngı tek başına. Uysallar bakar, ürkekler koşana yaklaşmaz, yırtıcılar yanından geçene saldırır.
@@ -18,6 +18,12 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 - Dövüşler ağırlık kazandı: imza gücünden önce güç toplama, darbede geri savrulma ve sersemleme, kıvılcım, şok halkası ve toz, kamera sarsıntısı, güçlü darbelerde ve bayıltan vuruşta ağır çekim.
 - Sesler tarayıcıda o anda üretilir (dosya yok): vuruş, güç, kristal, seviye, evrim, zafer.
 - Haritada üç oba (evler, köy ateşi, armağan veren ev sahipleri) ve iki arena var. Arenaya yeterince yarenin varsa girersin; bekçinin yarenlerini sırayla yenince Yuva Kristali ve şifa meyvesi kazanırsın.
+- Çayırova artık kapalı değil: çevresindeki alçak sırt her yönden aşılır. Dışarısı **Dış Yaban**: yaklaşık 570 metre çapında bir ada, kuzeyinde karlı bir yayla, güneydoğusunda bir koy, dört yanında deniz.
+- Dış Yaban'da insandan iri **devler** yaşar (Dağbaş, Ulukök, Karlan; sürü halinde Gürbuz). Canları ve darbeleri çok daha yüksektir; canları %30'un altına inmeden kristali kırarlar.
+- Denizde **deniz yarenleri** yüzer (Yunsu sürüleri, Kıtır, Buzgan ve dev Derinbey). Yakalanınca karada da yürür ve dövüşürler.
+- Gökte **uçan yarenler** süzülür: Çırpı sürüleri, ateş kanatlı Korkanat ve denizin üstünde dev Bulutay. Dövüşürken alçalırlar.
+- Her yarenin **üç gücü** var (`1` `2` `3`): imza gücü, 6. seviyede öğrenilen seri atış, 12. seviyede öğrenilen ağır güç. Güçler koleksiyon ekranından **Güç Özü** ile beş kademeye kadar geliştirilir; her kademe hasarı %15 artırır. Güç Özü yabanıl yarenleri yenince (devlerden üç kat), yaren yakalayınca ve arenalardan kazanılır.
+- **Aynı anda üç yaren** dışarıda olabilir: `G` sıradaki yareni desteğe çağırır, `B` destekleri geri alır. Destekler yoldaşla birlikte dövüşür ve güçlerini kendileri kullanır; komut yoldaştadır. Yoldaş bayılırsa komut sıradaki desteğe geçer. Arenalarda dövüş bire birdir.
 
 Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).
 
@@ -55,11 +61,13 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 | `E` | Yakındaki yarenle tanış, ev sahibi ya da arena bekçisiyle konuş |
 | `Enter` / `Esc` | Pencerelerde: onayla / kapat |
 | `F` | Yoldaşını hedefteki yarenle dövüşe sal; dövüşte geri çağır |
-| `1` | Dövüşte imza gücünü kullan |
+| `1` `2` `3` | Dövüşte yoldaşın güçlerini kullan |
+| `G` | Sıradaki yareni desteğe çağır (en çok üç yaren dışarıda) |
+| `B` | Destekleri kristallerine geri al |
 | `Q` | Hedefteki yarene Yuva Kristali at |
 | `Tab` | Sıradaki yareni çağır |
 | `H` | Yoldaşa şifa meyvesi ver |
-| `C` | Koleksiyon; yarene tıklayarak ya da numarasına basarak yoldaş seç |
+| `C` | Koleksiyon; yoldaş seç, desteğe çağır, güçleri Güç Özü ile geliştir |
 | Fare | Kamerayı çevir (ekrana tıklayınca fare oyuna kilitlenir) |
 | Tekerlek | Yaklaş, uzaklaş |
 | `Esc` | Fareyi serbest bırak |

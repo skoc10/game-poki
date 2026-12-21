@@ -3,15 +3,21 @@ import { katmanliGurultu } from "../cekirdek/rastgele";
 import { DUZLUKLER, MEYDANLAR } from "../veri/yerler";
 
 /** Arazinin bir kenarının uzunluğu (metre). */
-export const ARAZI_BOYUTU = 320;
+export const ARAZI_BOYUTU = 760;
 /** Bir kenardaki hücre sayısı. */
-export const HUCRE_SAYISI = 160;
+export const HUCRE_SAYISI = 380;
 /** Bir hücrenin kenar uzunluğu (metre). */
 export const HUCRE_BOYU = ARAZI_BOYUTU / HUCRE_SAYISI;
-/** Oyuncunun dolaşabildiği alanın yarıçapı; ötesi sınır tepeleridir. */
+/** Çayırova'nın, yani obaların ve arenaların bulunduğu iç alanın yarıçapı; ötesi Dış Yaban'dır. */
 export const ALAN_YARICAPI = 105;
-/** Sınır tepelerinin, alanın kenarından tam yüksekliğine ulaştığı yere kadarki genişliği. */
-export const SINIR_TEPESI_GENISLIGI = 50;
+/** Dolaşılabilen dünyanın yarıçapı: ada ve çevresindeki deniz. Ötesine kimse geçemez. */
+export const DUNYA_YARICAPI = 352;
+/** Adanın kıyısının merkeze ortalama uzaklığı; kıyı girintili çıkıntılıdır. */
+export const KIYI_YARICAPI = 285;
+/** Adanın güneydoğusundaki koy; deniz yarenleri burada kıyıya en çok yaklaşır. */
+export const KOY = { x: 150, z: -168, r: 78 };
+/** Adanın kuzeyindeki yüksek yayla; ayaz yarenleri burada yaşar. */
+export const YAYLA = { x: -30, z: 215, r: 95 };
 /** Su yüzeyinin yüksekliği. */
 export const SU_SEVIYESI = 0;
 /** Başlangıç meydanının ortası; Usta Ocağı burada durur. */
@@ -103,6 +109,14 @@ function dogalYukseklik(x: number, z: number): number {
   return 3.2 + genisTepeler + inceDalga;
 }
 
+/** Adanın kıyısının, verilen noktanın yönünde merkeze uzaklığı. */
+export function kiyiUzakligi(x: number, z: number): number {
+  const boy = Math.hypot(x, z) || 1;
+  // Yön birim çember üzerinde örneklenir; böylece kıyı çizgisi kendi üstüne kapanır.
+  const girinti = katmanliGurultu((x / boy) * 1.6 + 9, (z / boy) * 1.6 + 9, TOHUM + 61, 3);
+  return KIYI_YARICAPI + (girinti - 0.5) * 70;
+}
+
 let duzlukYukseklikleri: readonly number[] | null = null;
 
 /** Her düzlüğün yüksekliği: bulunduğu yerin doğal yüksekliğinin ortalaması. */
@@ -142,9 +156,30 @@ export function hamYukseklik(x: number, z: number): number {
   const cukur = 1 - yumusakAdim(GOL.r * 0.4, GOL.r * 1.2, goleUzaklik);
   y = y * (1 - cukur) + (SU_SEVIYESI - 2.4) * cukur;
 
-  // Alanı çevreleyen, dışa doğru ağır ağır yükselen sınır tepeleri.
-  const kenar = yumusakAdim(ALAN_YARICAPI - 4, ALAN_YARICAPI + SINIR_TEPESI_GENISLIGI, Math.hypot(x, z));
-  y += kenar * kenar * 34;
+  const merkezden = Math.hypot(x, z);
+
+  // Çayırova'yı Dış Yaban'dan ayıran alçak, her yerinden aşılabilen sırt.
+  const sirt = yumusakAdim(ALAN_YARICAPI - 6, ALAN_YARICAPI + 22, merkezden) * (1 - yumusakAdim(ALAN_YARICAPI + 22, ALAN_YARICAPI + 70, merkezden));
+  y += sirt * (1.5 + katmanliGurultu(x * 0.02, z * 0.02, TOHUM + 31, 2) * 4.5);
+
+  // Dış Yaban'ın tepeleri içeridekilerden daha yüksek ve engebelidir.
+  const disari = yumusakAdim(ALAN_YARICAPI + 20, ALAN_YARICAPI + 110, merkezden);
+  y += disari * (katmanliGurultu(x * 0.008, z * 0.008, TOHUM + 41, 3) - 0.42) * 15;
+
+  // Kuzeydeki yayla.
+  const yaylayaUzaklik = Math.hypot(x - YAYLA.x, z - YAYLA.z);
+  const yayla = 1 - yumusakAdim(YAYLA.r * 0.35, YAYLA.r * 1.25, yaylayaUzaklik);
+  y += yayla * (13 + katmanliGurultu(x * 0.03, z * 0.03, TOHUM + 51, 2) * 5);
+
+  // Koy: denizin adanın içine sokulduğu geniş, sığ kıyılı körfez.
+  const koyaUzaklik = Math.hypot(x - KOY.x, z - KOY.z);
+  const koy = 1 - yumusakAdim(KOY.r * 0.35, KOY.r * 1.15, koyaUzaklik);
+  y = y * (1 - koy) + (SU_SEVIYESI - 4.2) * koy;
+
+  // Ada kıyıda ağır ağır denize iner; açıkta deniz derinleşir.
+  const kiyi = kiyiUzakligi(x, z);
+  const deniz = yumusakAdim(kiyi - 55, kiyi + 30, merkezden);
+  y = y * (1 - deniz) + (SU_SEVIYESI - 7) * deniz;
 
   return y;
 }

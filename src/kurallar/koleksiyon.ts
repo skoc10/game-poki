@@ -1,14 +1,23 @@
 import type { YarenKimligi } from "../veri/yarenler";
+import { bilinenGucSayisi, gelistirmeBedeli } from "../veri/gucler";
 import { bireyOlustur, dovusebilirMi, iyilestir, zamanGecir, type YarenBireyi } from "./birey";
 
 /** Oyunun başında verilen Yuva Kristali sayısı. */
 export const BASLANGIC_KRISTALI = 1;
 
+/** Aynı anda dışarıda, eğitmenin yanında olabilecek yaren sayısı: yoldaş ve destekleri. */
+export const SAHA_SINIRI = 3;
+
 /** Arenalardan ve obalardan kazanılan eşyalar. */
 export interface Odul {
   kristal?: number;
   sifa?: number;
+  /** Güç Özü: yarenlerin güçlerini geliştirmek için harcanır. */
+  oz?: number;
 }
+
+/** Güç geliştirme isteğinin sonucu. */
+export type GelistirmeSonucu = "gelisti" | "ozYetmiyor" | "sonKademe" | "bilinmiyor";
 
 /**
  * Oyuncunun kazandığı bütün yarenler ve çantası. Yarenlerden biri yoldaştır:
@@ -20,6 +29,10 @@ export class Koleksiyon {
   kristal = BASLANGIC_KRISTALI;
   /** Şifa meyvesi sayısı. */
   sifa = 0;
+  /** Güç Özü sayısı. */
+  oz = 0;
+  /** Yoldaşın yanında dışarıda duran destek yarenlerin numaraları. */
+  private destekNolari: number[] = [];
   private yoldasNo: number | null = null;
   private sonrakiNo = 1;
 
@@ -48,12 +61,87 @@ export class Koleksiyon {
     return birey;
   }
 
-  /** Yoldaşı değiştirir. Dinlenen yaren yoldaş olamaz. */
+  /**
+   * Yoldaşı değiştirir. Dinlenen yaren yoldaş olamaz. Yeni yoldaş destekteyse
+   * eski yoldaşla yer değiştirir: eskisi destek olarak dışarıda kalır.
+   */
   yoldasYap(no: number): boolean {
     const birey = this.bul(no);
     if (!birey || !dovusebilirMi(birey)) return false;
+    const eski = this.yoldas;
+    const destekSirasi = this.destekNolari.indexOf(no);
+    if (destekSirasi >= 0) {
+      if (eski && eski.no !== no && dovusebilirMi(eski)) this.destekNolari[destekSirasi] = eski.no;
+      else this.destekNolari.splice(destekSirasi, 1);
+    }
     this.yoldasNo = no;
     return true;
+  }
+
+  /** Dışarıdaki destek yarenler, çağrıldıkları sırayla. */
+  get destekler(): YarenBireyi[] {
+    return this.destekNolari.flatMap((no) => this.bul(no) ?? []);
+  }
+
+  destekMi(no: number): boolean {
+    return this.destekNolari.includes(no);
+  }
+
+  /** Dışarıdaki yaren sayısı: yoldaş ve destekleri. */
+  get sahadakiSayi(): number {
+    return (this.yoldas ? 1 : 0) + this.destekNolari.length;
+  }
+
+  /**
+   * Yareni yoldaşın yanına destek olarak çağırır. Yoldaşın kendisi, dinlenen
+   * yaren ve zaten dışarıda olan çağrılamaz; saha doluysa da çağrılamaz.
+   */
+  destekCagir(no: number): boolean {
+    const birey = this.bul(no);
+    if (!birey || !dovusebilirMi(birey)) return false;
+    if (no === this.yoldasNo || this.destekNolari.includes(no)) return false;
+    if (this.sahadakiSayi >= SAHA_SINIRI) return false;
+    this.destekNolari.push(no);
+    return true;
+  }
+
+  /** Destek yareni kristaline geri alır. Destekte değilse false. */
+  destekGeriAl(no: number): boolean {
+    const sira = this.destekNolari.indexOf(no);
+    if (sira < 0) return false;
+    this.destekNolari.splice(sira, 1);
+    return true;
+  }
+
+  /** Bütün destekleri kristallerine geri alır. */
+  destekleriGeriAl(): void {
+    this.destekNolari = [];
+  }
+
+  /** Destek olarak çağrılabilecek ilk yaren: dışarıda olmayan, dövüşebilen; yoksa null. */
+  siradakiDestek(): YarenBireyi | null {
+    if (this.sahadakiSayi >= SAHA_SINIRI) return null;
+    return (
+      this.yarenler.find(
+        (yaren) => yaren.no !== this.yoldasNo && !this.destekNolari.includes(yaren.no) && dovusebilirMi(yaren),
+      ) ?? null
+    );
+  }
+
+  /**
+   * Yarenin verilen sıradaki gücünü Güç Özü harcayarak bir kademe yükseltir.
+   * Yaren o gücü henüz öğrenmediyse ya da güç son kademedeyse yükseltilmez.
+   */
+  gucGelistir(no: number, sira: number): GelistirmeSonucu {
+    const birey = this.bul(no);
+    if (!birey || sira < 0 || sira >= bilinenGucSayisi(birey.seviye)) return "bilinmiyor";
+    const kademe = birey.gucKademeleri[sira] ?? 1;
+    const bedel = gelistirmeBedeli(kademe);
+    if (bedel === null) return "sonKademe";
+    if (this.oz < bedel) return "ozYetmiyor";
+    this.oz -= bedel;
+    birey.gucKademeleri[sira] = kademe + 1;
+    return "gelisti";
   }
 
   /** Dövüşebilecek durumdaki yaren sayısı. */
@@ -82,6 +170,7 @@ export class Koleksiyon {
   odulAl(odul: Odul): void {
     this.kristal += odul.kristal ?? 0;
     this.sifa += odul.sifa ?? 0;
+    this.oz += odul.oz ?? 0;
   }
 
   /** Bir şifa meyvesi yedirir. Meyve yoksa ya da yarenin ihtiyacı yoksa false. */
@@ -96,11 +185,16 @@ export class Koleksiyon {
 
   /**
    * Dövüş dışında geçen süreyi bütün yarenlere işler.
-   * @param dovusenNo Şu anda dövüşen yaren; onun canı kendiliğinden dolmaz.
+   * @param dovusenler Şu anda dövüşen yarenlerin numaraları; onların canı kendiliğinden dolmaz.
    */
-  zamanGecir(dt: number, ocakta: boolean, dovusenNo: number | null = null): void {
+  zamanGecir(dt: number, ocakta: boolean, dovusenler: ReadonlyArray<number> = []): void {
     for (const yaren of this.yarenler) {
-      if (yaren.no !== dovusenNo) zamanGecir(yaren, dt, ocakta);
+      if (!dovusenler.includes(yaren.no)) zamanGecir(yaren, dt, ocakta);
     }
+    // Bayılan destek sahada kalmaz.
+    this.destekNolari = this.destekNolari.filter((no) => {
+      const birey = this.bul(no);
+      return birey !== null && dovusebilirMi(birey);
+    });
   }
 }

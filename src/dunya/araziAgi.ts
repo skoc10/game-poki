@@ -12,6 +12,8 @@ const TOPRAK: Renk = [0.69, 0.57, 0.39];
 const KUM: Renk = [0.83, 0.75, 0.52];
 const GOL_DIBI: Renk = [0.42, 0.5, 0.42];
 const KAYA: Renk = [0.5, 0.47, 0.43];
+const KAR: Renk = [0.93, 0.95, 0.98];
+const DENIZ_DIBI: Renk = [0.2, 0.36, 0.46];
 
 function karistir(a: Renk, b: Renk, t: number): [number, number, number] {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -32,6 +34,13 @@ function yuzeyRengi(x: number, z: number, y: number, normalY: number): [number, 
 
   // Yükseklerde çimen koyulaşır; sınır tepeleri ormanlık görünür.
   renk = karistir(renk, YUKSEK_CIMEN, yumusakAdim(8, 22, y) * 0.55);
+
+  // Açık denizin dibi koyulaşır.
+  renk = karistir(renk, DENIZ_DIBI, 1 - yumusakAdim(SU_SEVIYESI - 6, SU_SEVIYESI - 2.4, y));
+
+  // Yaylanın tepeleri kayalık, doruğu karlıdır.
+  renk = karistir(renk, KAYA, yumusakAdim(15, 19, y) * 0.7);
+  renk = karistir(renk, KAR, yumusakAdim(19.5, 23, y + gurultu2B(x * 0.2, z * 0.2, 91) * 1.5));
 
   // Yalnızca en dik yüzeyler çıplak kayadır.
   const kaya = 1 - yumusakAdim(0.55, 0.7, normalY);

@@ -19,7 +19,9 @@
           <div><dt>Shift</dt><dd>Koş</dd></div>
           <div><dt>E</dt><dd>Tanış, konuş</dd></div>
           <div><dt>F</dt><dd>Yoldaşını dövüşe sal, geri çağır</dd></div>
-          <div><dt>1</dt><dd>İmza gücünü kullan</dd></div>
+          <div><dt>1 2 3</dt><dd>Yoldaşın güçlerini kullan</dd></div>
+          <div><dt>G</dt><dd>Destek yaren çağır (en çok 3 yaren)</dd></div>
+          <div><dt>B</dt><dd>Destekleri geri al</dd></div>
           <div><dt>Q</dt><dd>Yuva Kristali at</dd></div>
           <div><dt>Tab</dt><dd>Sıradaki yareni çağır</dd></div>
           <div><dt>H</dt><dd>Yoldaşa şifa meyvesi ver</dd></div>
@@ -51,15 +53,14 @@
       <div class="cubuk"><div id="yoldas-can" class="cubuk-dolgu"></div></div>
       <div class="cubuk ince"><div id="yoldas-deneyim" class="cubuk-dolgu deneyim"></div></div>
       <p class="yoldas-alt"><span id="yoldas-can-yazisi"></span><span id="yoldas-durum"></span></p>
-      <p class="guc">
-        <kbd>1</kbd><span id="guc-adi"></span
-        ><span class="cubuk ince"><span id="guc-dolgu" class="cubuk-dolgu guc-dolgu"></span></span>
-      </p>
+      <div id="gucler" class="gucler"></div>
+      <div id="destekler" class="destekler"></div>
     </div>
 
     <p id="canta" class="canta gizli">
       <span class="canta-kalem" title="Yuva Kristali"><span class="simge kristal"></span><span id="canta-kristal">1</span></span>
       <span class="canta-kalem" title="Şifa meyvesi"><span class="simge sifa"></span><span id="canta-sifa">0</span></span>
+      <span class="canta-kalem" title="Güç Özü"><span class="simge oz"></span><span id="canta-oz">0</span></span>
       <span class="canta-kalem" title="Koleksiyon"><kbd>C</kbd><span id="canta-yaren">0</span></span>
     </p>
 
@@ -72,7 +73,9 @@
       <h2 id="koleksiyon-basligi">Koleksiyon</h2>
       <p id="koleksiyon-ozeti" class="aciklama"></p>
       <ol id="koleksiyon-listesi" class="yaren-listesi"></ol>
-      <p class="pencere-alt">Yoldaş yapmak için yarene tıkla ya da numarasına bas · <kbd>C</kbd> kapat</p>
+      <p class="pencere-alt">
+        Yoldaş yapmak için yarene tıkla ya da numarasına bas · Güç Özü ile güçleri geliştir · <kbd>C</kbd> kapat
+      </p>
     </section>
 
     <section id="konusma" class="pencere gizli" role="dialog" aria-labelledby="konusma-basligi">

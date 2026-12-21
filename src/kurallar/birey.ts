@@ -1,4 +1,5 @@
 import { kademe } from "../veri/evrimler";
+import { GUC_SAYISI, kademeCarpani } from "../veri/gucler";
 import { YAREN_TURLERI, type TemelOzellikler, type YarenKimligi } from "../veri/yarenler";
 
 /** Bir yarenin çıkabileceği en yüksek seviye. */
@@ -28,6 +29,8 @@ export interface YarenBireyi {
   can: number;
   /** Bayıldıktan sonra kalan dinlenme süresi (saniye); 0 ise dövüşebilir. */
   dinlenme: number;
+  /** Güçlerinin kademesi, öğrenildikleri sırayla; Güç Özü ile yükseltilir. */
+  gucKademeleri: number[];
 }
 
 export type DovusSonucu = "kazandi" | "yakaladi" | "kaybetti";
@@ -58,7 +61,23 @@ export function canOrani(birey: YarenBireyi): number {
 /** Canı dolu, deneyimi sıfır yeni bir yaren. */
 export function bireyOlustur(no: number, tur: YarenKimligi, seviye: number): YarenBireyi {
   const gecerli = Math.min(AZAMI_SEVIYE, Math.max(1, Math.round(seviye)));
-  return { no, tur, seviye: gecerli, deneyim: 0, can: ozellikler(tur, gecerli).can, dinlenme: 0 };
+  return {
+    no,
+    tur,
+    seviye: gecerli,
+    deneyim: 0,
+    can: ozellikler(tur, gecerli).can,
+    dinlenme: 0,
+    gucKademeleri: Array.from({ length: GUC_SAYISI }, () => 1),
+  };
+}
+
+/**
+ * Yarenin verilen sıradaki gücünün hasar çarpanı: evrim kademesinin çarpanı
+ * ile gücün kendi kademesinin çarpanının çarpımı.
+ */
+export function gucCarpani(birey: YarenBireyi, sira: number): number {
+  return kademe(birey.tur, birey.seviye).guc * kademeCarpani(birey.gucKademeleri[sira] ?? 1);
 }
 
 /** Bu seviyeden bir sonrakine geçmek için gereken deneyim. */

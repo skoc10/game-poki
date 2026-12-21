@@ -16,7 +16,18 @@ const HAMLE_SURESI = 0.28;
 /** Darbe sarsılmasının süresi (saniye). */
 const SARSINTI_SURESI = 0.22;
 
-const EKLEM_ADLARI: ReadonlyArray<EklemAdi> = ["govde", "bas", "kuyruk", "onSol", "onSag", "arkaSol", "arkaSag", "ozel"];
+const EKLEM_ADLARI: ReadonlyArray<EklemAdi> = [
+  "govde",
+  "bas",
+  "kuyruk",
+  "onSol",
+  "onSag",
+  "arkaSol",
+  "arkaSag",
+  "kanatSol",
+  "kanatSag",
+  "ozel",
+];
 
 /** Parçanın birim boyutlu ham ağını oluşturur; boyut, konum ve dönüş sonradan verilir. */
 function hamAg(sahne: Scene, ad: string, parca: Parca): Mesh {
@@ -128,6 +139,8 @@ export class YarenModeli {
   readonly kok: TransformNode;
   /** Başın gövdeye göre dönmesi istenen açı (radyan); bakılan yöne yumuşakça döner. */
   basBakisi = 0;
+  /** Havada mı; uçarken kanatlar geniş ve düzenli çırpılır, bacaklar toplanır. */
+  ucuyor = false;
 
   private readonly gorunum: YarenGorunumu;
   /** Yan yatma oranı: 0 ayakta, 1 bayılmış. `bayilt` ile değişir. */
@@ -237,14 +250,15 @@ export class YarenModeli {
   canlandir(dt: number, hiz: number): void {
     this.zaman += dt;
     const g = this.gorunum;
-    const { govde, bas, kuyruk, onSol, onSag, arkaSol, arkaSag, ozel } = this.eklemler;
+    const { govde, bas, kuyruk, onSol, onSag, arkaSol, arkaSag, kanatSol, kanatSag, ozel } = this.eklemler;
     this.yatma += (this.yatmaHedefi - this.yatma) * yumusatma(7, dt);
     this.hamle = Math.max(0, this.hamle - dt);
     this.sarsinti = Math.max(0, this.sarsinti - dt);
     this.toplama = Math.max(0, this.toplama - dt);
     // Güç toplarken gerilme 0'dan 1'e çıkar.
     const gerilme = this.toplama > 0 ? 1 - this.toplama / this.toplamaSuresi : 0;
-    const hareketli = hiz > 0.15 && this.yatma < 0.5;
+    const havada = this.ucuyor && this.yatma < 0.5;
+    const hareketli = hiz > 0.15 && this.yatma < 0.5 && !havada;
 
     if (hareketli) {
       this.faz += dt * hiz * g.adimSikligi;
@@ -253,17 +267,29 @@ export class YarenModeli {
       this.faz -= Math.sin(this.faz) * yumusatma(10, dt);
     }
 
-    // Çapraz bacaklar birlikte hareket eder.
-    const salinim = Math.sin(this.faz) * g.bacakGenligi * (hareketli ? 1 : 0.3);
+    // Kanatlar: havada geniş ve düzenli çırpılır, yerde yarı kapalı durup arada kıpırdar.
+    if (kanatSol && kanatSag) {
+      const genlik = g.kanatGenligi ?? 0.5;
+      const siklik = g.kanatSikligi ?? 9;
+      const cirpma = havada
+        ? Math.sin(this.zaman * siklik) * genlik + genlik * 0.15
+        : -0.9 * (1 - this.yatma) + Math.sin(this.zaman * 2.3) * 0.05;
+      kanatSag.rotation.z = cirpma;
+      kanatSol.rotation.z = -cirpma;
+    }
+
+    // Çapraz bacaklar birlikte hareket eder; havada bacaklar geriye toplanır.
+    const salinim = havada ? 0.5 : Math.sin(this.faz) * g.bacakGenligi * (hareketli ? 1 : 0.3);
     if (onSol) onSol.rotation.x = salinim;
     if (arkaSag) arkaSag.rotation.x = salinim;
-    if (onSag) onSag.rotation.x = -salinim;
-    if (arkaSol) arkaSol.rotation.x = -salinim;
+    if (onSag) onSag.rotation.x = havada ? salinim : -salinim;
+    if (arkaSol) arkaSol.rotation.x = havada ? salinim : -salinim;
 
     const nefes = Math.sin(this.zaman * 2.1);
     if (govde) {
       const taban = g.eklemler.govde[1];
-      const ayakta = taban + (hareketli ? Math.abs(Math.cos(this.faz)) * g.ziplama : nefes * 0.008);
+      const kanatVurusu = havada ? Math.cos(this.zaman * (g.kanatSikligi ?? 9)) * g.ziplama * 1.6 : 0;
+      const ayakta = taban + kanatVurusu + (hareketli ? Math.abs(Math.cos(this.faz)) * g.ziplama : nefes * 0.008);
       // Bayılınca yan yatar; gövdesi yere iner.
       govde.position.y = ayakta + (g.yaricap * 0.8 - ayakta) * this.yatma;
       govde.rotation.z = this.yatma * 1.45;
@@ -277,7 +303,7 @@ export class YarenModeli {
       govde.position.x = g.eklemler.govde[0] + titreme;
       govde.position.y -= gerilme * g.eklemler.govde[1] * 0.16 * (1 - this.yatma);
       govde.position.z = g.eklemler.govde[2] + atilma * g.yaricap * 1.25 - gerilme * g.yaricap * 0.45 - darbe * g.yaricap * 0.18 * siddet;
-      govde.rotation.x = (hareketli ? Math.sin(this.faz * 2) * 0.03 : 0) + atilma * 0.26 - gerilme * 0.2 - darbe * 0.16 * siddet;
+      govde.rotation.x = (hareketli ? Math.sin(this.faz * 2) * 0.03 : 0) + (havada ? Math.min(0.22, hiz * 0.03) : 0) + atilma * 0.26 - gerilme * 0.2 - darbe * 0.16 * siddet;
       const ezilme = darbe * 0.14 * Math.min(1.6, siddet) + gerilme * 0.1 - atilma * 0.06;
       govde.scaling.set(1 + ezilme, 1 - ezilme, 1 + ezilme);
     }

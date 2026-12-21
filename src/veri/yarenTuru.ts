@@ -2,8 +2,18 @@ import type { ElementKimligi } from "./elementler";
 
 export type Sekil = "kure" | "kutu" | "silindir" | "koni";
 
-/** Yarenin hareket eden bölümleri. Bacaklar ve kuyruk gövdeye bağlıdır. */
-export type EklemAdi = "govde" | "bas" | "kuyruk" | "onSol" | "onSag" | "arkaSol" | "arkaSag" | "ozel";
+/** Yarenin hareket eden bölümleri. Bacaklar, kanatlar ve kuyruk gövdeye bağlıdır. */
+export type EklemAdi =
+  | "govde"
+  | "bas"
+  | "kuyruk"
+  | "onSol"
+  | "onSag"
+  | "arkaSol"
+  | "arkaSag"
+  | "kanatSol"
+  | "kanatSag"
+  | "ozel";
 
 type Uclu = readonly [number, number, number];
 
@@ -40,19 +50,46 @@ export interface YarenGorunumu {
   bacakGenligi: number;
   /** Yürürken gövdenin yükselip alçalma miktarı (metre). */
   ziplama: number;
+  /** Kanat çırpma açısı (radyan) ve hızı (radyan/saniye); yalnızca kanat eklemi olan türlerde. */
+  kanatGenligi?: number;
+  kanatSikligi?: number;
   /** Çarpışma yarıçapı (metre). */
   yaricap: number;
   /** Yerden tepesine yüksekliği (metre). */
   boy: number;
 }
 
-export type YarenKimligi = "korpul" | "carkil" | "tomur" | "pitrak" | "yelpir" | "tikir" | "cingi";
+export type YarenKimligi =
+  | "korpul"
+  | "carkil"
+  | "tomur"
+  | "pitrak"
+  | "yelpir"
+  | "tikir"
+  | "cingi"
+  // Dış Yaban'ın devleri
+  | "dagbas"
+  | "ulukok"
+  | "gurbuz"
+  | "karlan"
+  // Deniz yarenleri
+  | "yunsu"
+  | "kitir"
+  | "buzgan"
+  | "derinbey"
+  // Uçan yarenler
+  | "cirpi"
+  | "korkanat"
+  | "bulutay";
 
 /**
  * Yarenin huyu; yabandayken oyuncuya nasıl davrandığını ve ne kadar kolay
  * kazanıldığını belirler. Başlangıç yarenleri yabanda bulunmaz.
  */
-export type Mizac = "baslangic" | "uysal" | "urkek" | "inatci" | "yirtici";
+export type Mizac = "baslangic" | "uysal" | "urkek" | "inatci" | "yirtici" | "dev";
+
+/** Yarenin yaşadığı ortam: karada yürür, denizde yüzer ya da havada uçar. Hepsi karada dövüşebilir. */
+export type Yasam = "kara" | "su" | "hava";
 
 /** Yabanda tek başına mı, sürü halinde mi dolaşır. */
 export type Dolasma = "tekil" | "suru";
@@ -84,6 +121,10 @@ export interface GucTanimi {
   /** En uzak atılabildiği mesafe (metre). */
   menzil: number;
   efekt: GucEfekti;
+  /** Art arda atılan cisim sayısı; verilmezse 1. Her biri ayrı hasar verir. */
+  adet?: number;
+  /** Yarenin bu gücü öğrendiği seviye; verilmezse baştan bilir. */
+  seviye?: number;
 }
 
 export interface YarenTuru {
@@ -97,12 +138,39 @@ export interface YarenTuru {
   mizac: Mizac;
   dolasma: Dolasma;
   temel: TemelOzellikler;
-  /** Komutla atılan imza gücü. */
+  /** Komutla atılan imza gücü. Öbür güçleri elementinden gelir. */
   guc: GucTanimi;
+  /** Yaşadığı ortam; verilmezse kara. */
+  yasam?: Yasam;
+  /** Uçan yarenin yabanda süzüldüğü yükseklik (metre). */
+  ucus?: number;
   gorunum: YarenGorunumu;
 }
 
 export const yarim = Math.PI / 2;
+
+/** İki bacak için aynı parçaları üretir (kuşlar ve iki ayaklılar); arka bacak eklemleri kullanılır. */
+export function ikiBacak(parcalar: Array<Omit<Parca, "eklem">>): Parca[] {
+  const eklemler: EklemAdi[] = ["arkaSol", "arkaSag"];
+  return eklemler.flatMap((eklem) => parcalar.map((parca) => ({ ...parca, eklem })));
+}
+
+/** Sağ ve sol kanat için aynı parçaları üretir; sol kanat X ekseninde aynalanır. */
+export function kanatlar(parcalar: Array<Omit<Parca, "eklem">>): Parca[] {
+  return parcalar.flatMap((parca) => {
+    const [x, y, z] = parca.konum;
+    const donus = parca.donus;
+    return [
+      { ...parca, eklem: "kanatSag" as const },
+      {
+        ...parca,
+        konum: [-x, y, z] as const,
+        donus: donus ? ([donus[0], -donus[1], -donus[2]] as const) : undefined,
+        eklem: "kanatSol" as const,
+      },
+    ];
+  });
+}
 
 /** Dört bacak için aynı parçaları üretir; `parcalar` bacağın eklemine göre verilir. */
 export function bacaklar(parcalar: Array<Omit<Parca, "eklem">>): Parca[] {

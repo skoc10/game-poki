@@ -1,6 +1,6 @@
 import type { Scene } from "@babylonjs/core";
 import { rastgeleUret } from "../cekirdek/rastgele";
-import { ALAN_YARICAPI, SU_SEVIYESI } from "../dunya/arazi";
+import { DUNYA_YARICAPI, SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { bireyOlustur, zamanGecir } from "../kurallar/birey";
 import {
@@ -14,11 +14,20 @@ import {
   type Nokta,
 } from "../kurallar/suru";
 import { YASAM_ALANLARI, type YasamAlani } from "../veri/yasamAlanlari";
-import { YAREN_TURLERI } from "../veri/yarenler";
+import { YAREN_TURLERI, type YarenTuru } from "../veri/yarenler";
 import { Yaren } from "./yaren";
 
 /** Oyuncudan bundan uzaktaki yarenler çizilmez ve güncellenmez (metre). */
 const GORUS_MESAFESI = 64;
+/** İri ve uçan yarenler daha uzaktan görünür (metre). */
+const IRI_GORUS_MESAFESI = 150;
+/** Deniz yarenlerinin dolaştığı suyun en az derinliği (metre). */
+const YUZME_DERINLIGI = 0.9;
+
+/** Türün oyuncudan ne kadar uzaktan görüldüğü. */
+function gorusMesafesi(tur: YarenTuru): number {
+  return tur.gorunum.boy > 1.6 || tur.yasam === "hava" ? IRI_GORUS_MESAFESI : GORUS_MESAFESI;
+}
 /** Yakalanan ya da bayılan yarenin yerine yenisinin gelmesi için geçmesi gereken süre (saniye). */
 const YENIDEN_DOGMA_SURESI = 50;
 /** Yeni yaren ancak oyuncu alandan bu kadar uzaktayken doğar (metre). */
@@ -131,6 +140,8 @@ export class YabanHayat {
   mesgulYap(yaren: Yaren, mesgul: boolean): void {
     const uye = this.uyeBul(yaren);
     if (uye) uye.mesgul = mesgul;
+    // Dövüşen ya da kristalle hedeflenen uçan yaren alçalır; bırakılınca yeniden yükselir.
+    yaren.alcakUcus = mesgul;
   }
 
   /** Yarenin sürüsünü ürkütür: bir süre oyuncudan uzağa kaçarlar. */
@@ -167,10 +178,11 @@ export class YabanHayat {
     for (const topluluk of this.topluluklar) {
       this.yenidenDogur(topluluk, dt, oyuncu);
       const uzaklik = Math.hypot(topluluk.alan.x - oyuncu.x, topluluk.alan.z - oyuncu.z);
-      const gorunur = uzaklik < GORUS_MESAFESI + topluluk.alan.r;
+      const gorus = gorusMesafesi(YAREN_TURLERI[topluluk.alan.tur]);
+      const gorunur = uzaklik < gorus + topluluk.alan.r;
       for (const uye of topluluk.uyeler) {
         const yaren = uye.yaren;
-        yaren.etkin = gorunur && Math.hypot(yaren.x - oyuncu.x, yaren.z - oyuncu.z) < GORUS_MESAFESI;
+        yaren.etkin = gorunur && Math.hypot(yaren.x - oyuncu.x, yaren.z - oyuncu.z) < gorus;
         // Yaralı yabanıl yaren de zamanla iyileşir.
         if (!uye.mesgul) zamanGecir(yaren.birey, dt, false);
       }
@@ -214,22 +226,23 @@ export class YabanHayat {
     return Math.max(1.1, YAREN_TURLERI[alan.tur].gorunum.yaricap * SURU_ARALIGI);
   }
 
-  /** Alanın içinde, suda ya da engelin içinde olmayan bir yer. */
+  /** Alanın içinde, türün yaşayabildiği bir yer: karadakiler için kuru ve engelsiz, denizdekiler için su. */
   private dogmaYeri(alan: YasamAlani): Nokta {
-    const yaricap = YAREN_TURLERI[alan.tur].gorunum.yaricap;
-    for (let deneme = 0; deneme < 16; deneme++) {
-      const aday = dolasmaNoktasi({ x: alan.x, z: alan.z, r: alan.r * 0.6 }, this.rastgele);
-      if (this.durulabilir(aday, yaricap)) return aday;
+    const tur = YAREN_TURLERI[alan.tur];
+    for (let deneme = 0; deneme < 24; deneme++) {
+      const aday = dolasmaNoktasi({ x: alan.x, z: alan.z, r: alan.r * (deneme < 12 ? 0.6 : 1) }, this.rastgele);
+      if (this.durulabilir(aday, tur)) return aday;
     }
     return { x: alan.x, z: alan.z };
   }
 
-  private durulabilir(nokta: Nokta, yaricap: number): boolean {
-    return (
-      Math.hypot(nokta.x, nokta.z) < ALAN_YARICAPI - 3 &&
-      this.dunya.arazi.yukseklik(nokta.x, nokta.z) > SU_SEVIYESI + 0.15 &&
-      !this.dunya.engeller.carpiyorMu(nokta.x, nokta.z, yaricap + 0.1)
-    );
+  private durulabilir(nokta: Nokta, tur: YarenTuru): boolean {
+    if (Math.hypot(nokta.x, nokta.z) > DUNYA_YARICAPI - 6) return false;
+    // Uçanlar her yerin üstünde süzülür.
+    if (tur.yasam === "hava") return true;
+    const yukseklik = this.dunya.arazi.yukseklik(nokta.x, nokta.z);
+    if (tur.yasam === "su") return yukseklik < SU_SEVIYESI - YUZME_DERINLIGI;
+    return yukseklik > SU_SEVIYESI + 0.15 && !this.dunya.engeller.carpiyorMu(nokta.x, nokta.z, tur.gorunum.yaricap + 0.1);
   }
 
   private uyeEkle(topluluk: Topluluk, yer: Nokta, yon: number): Yaren {
@@ -238,7 +251,7 @@ export class YabanHayat {
     const [enAz, enCok] = alan.seviye;
     const seviye = enAz + Math.floor(this.rastgele() * (enCok - enAz + 1));
     const cozulen = this.dunya.engeller.cozumle(yer.x, yer.z, tur.gorunum.yaricap + 0.05);
-    const konum = this.durulabilir(cozulen, tur.gorunum.yaricap) ? cozulen : this.dogmaYeri(alan);
+    const konum = this.durulabilir(cozulen, tur) ? cozulen : this.dogmaYeri(alan);
     const yaren = new Yaren(this.sahne, this.dunya, tur, konum.x, konum.z, yon, 0, {
       birey: bireyOlustur(0, tur.kimlik, seviye),
       // Yüksek seviyeliler biraz daha iridir.
@@ -359,10 +372,10 @@ export class YabanHayat {
 
   /** Öncünün yürüyeceği, durulabilir bir yer. */
   private gezmeYeri(alan: YasamAlani): Nokta {
-    const yaricap = YAREN_TURLERI[alan.tur].gorunum.yaricap;
+    const tur = YAREN_TURLERI[alan.tur];
     for (let deneme = 0; deneme < 8; deneme++) {
       const aday = dolasmaNoktasi({ x: alan.x, z: alan.z, r: alan.r }, this.rastgele);
-      if (this.durulabilir(aday, yaricap)) return aday;
+      if (this.durulabilir(aday, tur)) return aday;
     }
     return { x: alan.x, z: alan.z };
   }

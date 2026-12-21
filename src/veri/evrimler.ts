@@ -23,13 +23,22 @@ export interface EvrimKademesi {
 /** İkinci ve üçüncü kademeye geçilen seviyeler. */
 export const EVRIM_SEVIYELERI = [8, 16] as const;
 
-function kademeler(adlar: readonly [string, string, string]): readonly EvrimKademesi[] {
+/**
+ * @param boylar İkinci ve üçüncü kademenin boy çarpanı. Zaten iri olan devler
+ *   evrilince daha az büyür; yoksa ağaçları aşarlardı.
+ */
+function kademeler(
+  adlar: readonly [string, string, string],
+  boylar: readonly [number, number] = [1.3, 1.65],
+): readonly EvrimKademesi[] {
   return [
     { ad: adlar[0], seviye: 1, boy: 1, ozellik: 1, guc: 1, gucOneki: "" },
-    { ad: adlar[1], seviye: EVRIM_SEVIYELERI[0], boy: 1.3, ozellik: 1.25, guc: 1.3, gucOneki: "Güçlü" },
-    { ad: adlar[2], seviye: EVRIM_SEVIYELERI[1], boy: 1.65, ozellik: 1.55, guc: 1.7, gucOneki: "Ulu" },
+    { ad: adlar[1], seviye: EVRIM_SEVIYELERI[0], boy: boylar[0], ozellik: 1.25, guc: 1.3, gucOneki: "Güçlü" },
+    { ad: adlar[2], seviye: EVRIM_SEVIYELERI[1], boy: boylar[1], ozellik: 1.55, guc: 1.7, gucOneki: "Ulu" },
   ];
 }
+
+const DEV_BOYLARI = [1.14, 1.3] as const;
 
 export const EVRIMLER: Record<YarenKimligi, readonly EvrimKademesi[]> = {
   korpul: kademeler(["Korpul", "Közpul", "Alazpul"]),
@@ -39,6 +48,17 @@ export const EVRIMLER: Record<YarenKimligi, readonly EvrimKademesi[]> = {
   yelpir: kademeler(["Yelpir", "Yelkanat", "Boranpir"]),
   tikir: kademeler(["Tıkır", "Kayır", "Yalçır"]),
   cingi: kademeler(["Çıngı", "Yalımçı", "Alazdiş"]),
+  dagbas: kademeler(["Dağbaş", "Yalçınbaş", "Sıradağ"], DEV_BOYLARI),
+  ulukok: kademeler(["Ulukök", "Koruhan", "Ormanata"], DEV_BOYLARI),
+  gurbuz: kademeler(["Gürbuz", "Gürboğa", "Gökboğa"], [1.2, 1.4]),
+  karlan: kademeler(["Karlan", "Buzlan", "Tipilan"], DEV_BOYLARI),
+  yunsu: kademeler(["Yunsu", "Dalgayüz", "Engintay"]),
+  kitir: kademeler(["Kıtır", "Kıskan", "Zırhkıskaç"]),
+  buzgan: kademeler(["Buzgan", "Kırağan", "Tipihan"]),
+  derinbey: kademeler(["Derinbey", "Enginhan", "Ummanhan"], DEV_BOYLARI),
+  cirpi: kademeler(["Çırpı", "Kanatçı", "Boranca"]),
+  korkanat: kademeler(["Korkanat", "Alazkanat", "Güneşkanat"], [1.2, 1.4]),
+  bulutay: kademeler(["Bulutay", "Gökyay", "Semahan"], DEV_BOYLARI),
 };
 
 /** Yarenin verilen seviyede hangi kademede olduğu: 0 ilk, 2 son kademe. */
