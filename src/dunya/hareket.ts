@@ -7,6 +7,8 @@ export interface HareketSiniri {
   azamiSuDerinligi: number;
   /** Tırmanabileceği en dik eğim: yatayda 1 metrede kaç metre. */
   azamiTirmanma: number;
+  /** Altında en az bu kadar su olmalı; yalnızca yüzen araçlar için (metre). */
+  enAzSuDerinligi?: number;
 }
 
 /** Yürüyen bir insanın sınırları. */
@@ -51,6 +53,9 @@ export function gecilebilir(
 
   // Derin suya girilmez; derinde kalan ise sığa doğru çıkabilir.
   if (SU_SEVIYESI - y1 > sinir.azamiSuDerinligi && y1 <= y0) return false;
+
+  // Sal karaya çıkmaz; sığda kalan ise derine doğru kurtulabilir.
+  if (sinir.enAzSuDerinligi !== undefined && SU_SEVIYESI - y1 < sinir.enAzSuDerinligi && y1 >= y0) return false;
 
   const mesafe = Math.hypot(x1 - x0, z1 - z0);
   if (mesafe > 1e-5 && (y1 - y0) / mesafe > sinir.azamiTirmanma) return false;

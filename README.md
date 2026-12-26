@@ -30,8 +30,11 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 - **Alfa yarenler:** Bıdık (kara), Kabarcık (deniz) ve Kıvılca (gök) avuç içi kadardır; alınlarında küçük bir yıldız parlar. Dövüşe girince bambaşka, dev bir biçime dönüşürler (Dağkoç, Kabaran, Gökgürler), dövüş bitince küçülürler. Yakalanıp koleksiyona katılabilirler; seninkiler de dövüşte dönüşür.
 - **Ayrıntılı dövüş:** her yaren bedenine uyan hamlelerle vurur (pençe, ısırık, kuyruk, tekme, ezme, dalış) ve kimi zaman sıyrılır. Ağır güçlerin her birinin kendi sahnesi vardır: alev soluğu, buz dikitleri, sarmaşık baskını, yıldırım, dev dalga, yer yarığı. Büyük güç toplanırken, yola çıkarken ve çarparken kamera kendi açısını seçer, zaman ağırlaşır; `V` bu sahneleri kısaltır.
 - **Binme (`R`):** dev yarenlerin, iri uçanların ve Dalgeyik ile Kılıçay'ın sırtına binilir. Karada koşulur, denizde yüzülür, gökte `Boşluk` ile yükselip `X` ile alçalınır. İnmek için yere yakın ve basılacak bir yer olmalıdır.
-- **Tabletin danışmanı:** bir yabanıl yarene yaklaşınca onun elementini ve güçlerini söyler, yareninle karşılaştırır, artıları ve eksileri, yüzde olarak kazanma şansını ve ne yapman gerektiğini sesli anlatır. Tahmin, kurallara dayalı bir hesaptır ve gerçek dövüş benzetimleriyle sınanır; bir yapay zekâ hizmetine bağlanmaz. Ses, aygıtta yüklü Türkçe konuşma sesidir; yoksa danışman yalnızca yazıyla anlatır.
-- **Dört uzak ada:** Köz Adası (yanardağ), Kırağı Adası (kar), Koru Adası (orman) ve Boran Kayalıkları. Uçarak ya da yüzerek gidilir.
+- **Tabletin danışmanı:** bir yabanıl yarene yaklaşınca onu yazıyla tanıtır: elementi, güçleri, yarenine göre artıları ve eksileri, yüzde olarak kazanma şansı ve ne yapman gerektiği. Tahmin, kurallara dayalı bir hesaptır ve gerçek dövüş benzetimleriyle sınanır; bir yapay zekâ hizmetine bağlanmaz.
+- **Yarenler konuşur:** her yaren kendi adını söyler ("Pıt pıt, Pıtrak!"); yanına gelince selam verir, dövüşte güç atarken, canı yanınca, bayılırken ve sevinince seslenir. Ufaklar ince ve hızlı, devler kalın ve ağır konuşur. Aygıtta yüklü Türkçe konuşma sesi kullanılır; yoksa adı oyunun kendi ses motoru söyler. `M` ile kapanır.
+- **Sal:** ağaç diplerinden `E` ile altı kuru dal topla, deniz kıyısında `E` ile salını yap ve bin. `W` ile kürek çekilir, `Shift` ile yelken açılır; yelken rüzgâra göre hızlanır ya da yavaşlar. Ufak yarenler güvertede durur, yüzenler ve uçanlar yanından gelir, sala sığmayan devler kristalinde bekler. Denizde yalnızca yüzen ve uçan yarenler dövüşür.
+- **Yaşayan dünya:** gece ve gündüz (16 dakikada bir gün; güneş, ay, yıldızlar, gün batımı), esip dinen rüzgârda sallanan ağaçlar ve otlar, dalgalanan ve kıyıda köpüren su, yer ve saate göre değişen deniz, yaprak, kuş, martı, baykuş ve cırcır böceği sesleri.
+- **Dört uzak ada:** Köz Adası (yanardağ), Kırağı Adası (kar), Koru Adası (orman) ve Boran Kayalıkları. Salla, uçarak ya da yüzerek gidilir.
 - **Yedi yeni yaren:** Lavhan, Közanka, Kırmamut, Gökbal (devler), Dalgeyik ve Kılıçay (binilen sürüler), Pırtık (alfa; Ayazejder'e dönüşür). İlk Dalgeyik sürüsü Çayırova'dadır.
 
 Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).
@@ -67,7 +70,8 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 |---|---|
 | `W` `A` `S` `D` ya da ok tuşları | Yürü |
 | `Shift` | Koş |
-| `E` | Yakındaki yarenle tanış, ev sahibi ya da arena bekçisiyle konuş |
+| `E` | Yakındaki yarenle tanış, ev sahibi ya da arena bekçisiyle konuş; odun topla, sal yap, sala bin, karaya çık |
+| `W` `A` `S` `D` / `Shift` | Salda: kürek çek ve dön / yelken aç |
 | `Enter` / `Esc` | Pencerelerde: onayla / kapat |
 | `F` | Yoldaşını hedefteki yarenle dövüşe sal; dövüşte geri çağır |
 | `1` `2` `3` | Dövüşte yoldaşın güçlerini kullan |
@@ -79,7 +83,7 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 | `T` | Tableti aç/kapat; imlecin altındaki yareni tara |
 | `R` | Yoldaşına bin, ondan in |
 | `Boşluk` / `X` | Uçarken yüksel / alçal |
-| `Y` / `M` | Danışmanı yeniden dinle / sesini aç, kapat |
+| `M` | Yarenlerin sesini aç, kapat |
 | `V` | Dövüş sahneleri: tam ya da kısa |
 | `C` | Koleksiyon; yoldaş seç, desteğe çağır, güçleri Güç Özü ile geliştir |
 | Fare | Kamerayı çevir (ekrana tıklayınca fare oyuna kilitlenir) |
@@ -91,12 +95,12 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 
 ```
 src/
-  cekirdek/    oyun döngüsü, macera akışı (hedef, dövüş, yakalama, arena), girdi, kamera, dövüş sahneleri, binicilik, danışman, matematik
-  dunya/       arazi, çarpışma, hareket kuralları, bitki ve süs yerleşimi, ev ve arena düzeni, model yükleme, Usta Ocağı
-  varliklar/   eğitmen, yaren ve yaren modeli üreticisi, yabanıl yaren sürüleri, obaların ve arenaların kişileri
+  cekirdek/    oyun döngüsü, macera akışı (hedef, dövüş, yakalama, arena), girdi, kamera, dövüş sahneleri, binicilik, denizcilik, danışman, yaren sesleri, çevre sesleri, matematik
+  dunya/       arazi, çarpışma, hareket kuralları, bitki ve süs yerleşimi, ev ve arena düzeni, model yükleme, gökyüzü ve gün, rüzgâr, deniz ve su yüzeyi, Usta Ocağı
+  varliklar/   eğitmen, yaren ve yaren modeli üreticisi, sal, yabanıl yaren sürüleri, obaların ve arenaların kişileri
   savas/       dövüş, güç mermileri ve büyük güçler, Yuva Kristali atışı, parçacık ve element efektleri
   veri/        elementler, yaren türleri (görünümleri dahil), yaşam alanları, obalar ve arenalar, çevre modeli kataloğu
-  kurallar/    görüntüden bağımsız oyun kuralları: element çarkı, seviye ve deneyim, hasar, yakalama, koleksiyon, sürü, arena
+  kurallar/    görüntüden bağımsız oyun kuralları: element çarkı, seviye ve deneyim, hasar, yakalama, koleksiyon, sürü, arena, sal, yarenlerin sözleri
   arayuz/      açılış ekranı, görev satırı, yoldaş ve hedef panelleri, koleksiyon ve konuşma pencereleri
 public/
   modeller/    oyunun kullandığı hazır çevre modelleri (GLB) ve lisans dosyaları
@@ -104,7 +108,7 @@ docs/          tasarım planı
 indirilenler/  indirilen hazır model paketlerinin arşivleri (depoya girmez)
 ```
 
-Arazi yüksekliği, çarpışma, hareket, oda düzeni, bitki ve süs yerleşimi, ev ve arena düzeni, model dosyası okuma, element çarkı, seviye, hasar, yakalama, koleksiyon, sürü ve arena kuralları görüntüden bağımsız yazılmıştır ve `*.test.ts` dosyalarıyla sınanır.
+Arazi yüksekliği, çarpışma, hareket, oda düzeni, bitki ve süs yerleşimi, ev ve arena düzeni, model dosyası okuma, element çarkı, seviye, hasar, yakalama, koleksiyon, sürü, arena, sal, dalga, gün ve seslenme kuralları görüntüden bağımsız yazılmıştır ve `*.test.ts` dosyalarıyla sınanır.
 
 Yarenler hazır model değildir: her türün görünümü `src/veri/yarenler.ts` ve `src/veri/yabanilYarenler.ts` içinde parça parça tanımlanır ve oyun açılırken koddan kurulur. Obalardaki kişiler de koddan kurulur.
 

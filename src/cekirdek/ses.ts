@@ -6,6 +6,7 @@
  * vermez; `hazirla` ilk girdide çağrılır. O ana kadar istenen sesler yutulur.
  */
 
+import { sesBirimleri, type SesTonu } from "../kurallar/seslenis";
 import type { HamleTuru } from "../varliklar/hamleler";
 import type { ElementKimligi } from "../veri/elementler";
 import type { GucEfekti } from "../veri/yarenTuru";
@@ -53,6 +54,9 @@ class SesMotoru {
   private doyum: WaveShaperNode | null = null;
   private ruzgarKazanci: GainNode | null = null;
   private ruzgarSuzgeci: BiquadFilterNode | null = null;
+  /** Sürekli çalan doğa sesleri: kıyıdaki dalga ve yaprak hışırtısı. */
+  private dalgaKazanci: GainNode | null = null;
+  private yaprakKazanci: GainNode | null = null;
   /** Kulağın yeri ve baktığı yön: kamera. */
   private readonly kulak = { x: 0, z: 0, yon: 0 };
   /** O an çalınan seslerin yanı (-1 sol, 1 sağ), uzaklık kazancı ve yankı oranı. */
@@ -131,6 +135,84 @@ class SesMotoru {
     this.ruzgarSuzgeci.connect(this.ruzgarKazanci);
     this.ruzgarKazanci.connect(cikis);
     ruzgar.start();
+    this.dalgaKazanci = this.surekliHisirti(baglam, cikis, "lowpass", 520, 0.13, 0.6);
+    this.yaprakKazanci = this.surekliHisirti(baglam, cikis, "bandpass", 2100, 0.21, 0.5);
+  }
+
+  /** Ağır ağır kabarıp çekilen, hiç susmayan bir hışırtı; dönen kazanç gürlüğünü belirler. */
+  private surekliHisirti(
+    baglam: AudioContext,
+    cikis: AudioNode,
+    tur: BiquadFilterType,
+    frekans: number,
+    kabarma: number,
+    derinlik: number,
+  ): GainNode {
+    const kaynak = baglam.createBufferSource();
+    kaynak.buffer = this.gurultu;
+    kaynak.loop = true;
+    // Aynı gürültüden beslenen kollar birbirini tutmasın.
+    kaynak.playbackRate.value = 0.7 + kabarma;
+    const suzgec = baglam.createBiquadFilter();
+    suzgec.type = tur;
+    suzgec.Q.value = 0.5;
+    suzgec.frequency.value = frekans;
+    const nefes = baglam.createGain();
+    nefes.gain.value = 1 - derinlik * 0.5;
+    const salinim = baglam.createOscillator();
+    salinim.frequency.value = kabarma;
+    const pay = baglam.createGain();
+    pay.gain.value = derinlik * 0.5;
+    salinim.connect(pay);
+    pay.connect(nefes.gain);
+    const kazanc = baglam.createGain();
+    kazanc.gain.value = 0;
+    kaynak.connect(suzgec);
+    suzgec.connect(nefes);
+    nefes.connect(kazanc);
+    kazanc.connect(cikis);
+    kaynak.start();
+    salinim.start();
+    return kazanc;
+  }
+
+  /** Doğanın sürekli sesleri: denizin ve rüzgârın gürlüğü (0–1). */
+  cevre(deniz: number, yaprak: number): void {
+    const baglam = this.baglam;
+    if (!baglam || !this.dalgaKazanci || !this.yaprakKazanci) return;
+    this.dalgaKazanci.gain.setTargetAtTime(deniz * 0.36, baglam.currentTime, 0.9);
+    this.yaprakKazanci.gain.setTargetAtTime(yaprak * 0.075, baglam.currentTime, 0.9);
+  }
+
+  /** Kısa, tiz bir kuş ötüşü; her seferinde başka bir ezgi. */
+  kus(): void {
+    const taban = 2300 + Math.random() * 1700;
+    const adet = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < adet; i++) {
+      const f = taban * (0.85 + Math.random() * 0.4);
+      this.ton({ frekans: [f, f * (Math.random() < 0.5 ? 1.25 : 0.8)], sure: 0.07 + Math.random() * 0.06, siddet: 0.075, gecikme: i * 0.13 });
+    }
+  }
+
+  /** Martı çığlığı. */
+  marti(): void {
+    for (let i = 0; i < 3; i++) {
+      this.ton({ frekans: [1250 - i * 60, 820], sure: 0.26, dalga: "sawtooth", siddet: 0.045, gecikme: i * 0.32 });
+      this.ton({ frekans: [1890 - i * 80, 1240], sure: 0.24, dalga: "triangle", siddet: 0.05, gecikme: i * 0.32 });
+    }
+  }
+
+  /** Gece uzaktan gelen baykuş. */
+  baykus(): void {
+    this.yankili(0.4, () => {
+      this.ton({ frekans: [390, 360], sure: 0.22, siddet: 0.16 });
+      this.ton({ frekans: [400, 340], sure: 0.5, siddet: 0.18, gecikme: 0.38 });
+    });
+  }
+
+  /** Cırcır böceği. */
+  circir(): void {
+    for (let i = 0; i < 4; i++) this.ton({ frekans: [4300, 4200], sure: 0.035, dalga: "triangle", siddet: 0.035, gecikme: i * 0.055 });
   }
 
   /** Binekle giderken kulakta uğuldayan rüzgâr: 0 sessiz, 1 en hızlı. */
@@ -365,6 +447,103 @@ class SesMotoru {
     this.yankili(iri > 1.4 ? 0.35 : 0.1, () => this.bagla(zarf, iri > 1.4));
   }
 
+  /** Kulağa olan uzaklık (metre). */
+  uzaklik(x: number, z: number): number {
+    return Math.hypot(x - this.kulak.x, z - this.kulak.z);
+  }
+
+  /** Yaren konuşurken altından gelen kısa gırtlak sesi: ufakta cıvıltı, iride homurtu. */
+  girtlak(boy: number, siddet: number): void {
+    const iri = Math.min(4.5, Math.max(0.35, boy));
+    if (iri < 1) {
+      const f = 620 / iri ** 0.7;
+      this.ton({ frekans: [f, f * 1.6], sure: 0.07, dalga: "triangle", siddet: 0.09 * siddet });
+      this.ton({ frekans: [f * 1.5, f * 1.1], sure: 0.08, dalga: "triangle", siddet: 0.07 * siddet, gecikme: 0.07 });
+    } else {
+      const f = 150 / iri ** 0.7;
+      this.ton({ frekans: [f, f * 0.62], sure: 0.3 + iri * 0.06, dalga: "sawtooth", siddet: 0.13 * siddet });
+      this.hisirti({ sure: 0.3, suzgec: [420 / iri ** 0.4, 190], siddet: 0.2 * siddet });
+    }
+  }
+
+  /**
+   * Yarenin adını harf harf seslendirir: gırtlağın titreşimi, ağzın biçimini
+   * taklit eden üç süzgeçten geçer; ünsüzler süzülmüş soluktur.
+   * @returns Sözün süresi (saniye); ses kapalıysa 0.
+   */
+  adSoyle(soz: string, ton: SesTonu, boy: number): number {
+    const baglam = this.baglam;
+    if (!baglam || !this.cikis || !this.gurultu || baglam.state !== "running") return 0;
+    const birimler = sesBirimleri(soz);
+    const hiz = ton.hiz * this.hiz;
+    const sure = birimler.reduce((toplam, birim) => toplam + birim.sure, 0) / hiz;
+    const bas = baglam.currentTime + 0.02;
+    // İri yarenin gırtlağı uzundur: hem sesi kalın hem ağzının tınısı pestir.
+    const taban = Math.min(520, Math.max(48, 190 * ton.perde)) * this.hiz;
+    const agiz = Math.min(1.4, Math.max(0.68, 1.16 / Math.pow(Math.max(0.3, boy), 0.24))) * this.hiz;
+
+    const cikis = baglam.createGain();
+    cikis.gain.value = Math.max(0.0002, 1.5 * ton.siddet * this.yakinlik);
+    const sesli = baglam.createGain();
+    sesli.gain.value = 0;
+    const soluk = baglam.createGain();
+    soluk.gain.value = 0;
+
+    const kaynaklar: AudioScheduledSourceNode[] = [];
+    for (const oran of [1, 1.007]) {
+      const girtlak = baglam.createOscillator();
+      girtlak.type = "sawtooth";
+      // Ezgi: söz başta yükselir, sonda iner; ağır söz daha düz söylenir.
+      girtlak.frequency.setValueAtTime(taban * oran * 0.94, bas);
+      girtlak.frequency.linearRampToValueAtTime(taban * oran * 1.16, bas + sure * 0.4);
+      girtlak.frequency.linearRampToValueAtTime(taban * oran * 0.82, bas + sure);
+      girtlak.connect(sesli);
+      kaynaklar.push(girtlak);
+    }
+    const nefes = baglam.createBufferSource();
+    nefes.buffer = this.gurultu;
+    nefes.loop = true;
+    const solukSuzgeci = baglam.createBiquadFilter();
+    solukSuzgeci.type = "bandpass";
+    solukSuzgeci.Q.value = 1.1;
+    nefes.connect(solukSuzgeci);
+    solukSuzgeci.connect(soluk);
+    soluk.connect(cikis);
+    kaynaklar.push(nefes);
+
+    const suzgecler = ([[0, 7, 1], [1, 10, 0.75], [2, 11, 0.4]] as const).map(([sira, q, pay]) => {
+      const suzgec = baglam.createBiquadFilter();
+      suzgec.type = "bandpass";
+      suzgec.Q.value = q;
+      const kazanc = baglam.createGain();
+      kazanc.gain.value = pay;
+      sesli.connect(suzgec);
+      suzgec.connect(kazanc);
+      kazanc.connect(cikis);
+      return { sira, frekans: suzgec.frequency };
+    });
+
+    let an = bas;
+    for (const birim of birimler) {
+      const uzunluk = birim.sure / hiz;
+      // Ağız bir harften öbürüne kayarak geçer.
+      const gecis = Math.min(0.035, uzunluk * 0.35);
+      for (const { sira, frekans } of suzgecler) frekans.setTargetAtTime(birim.formant[sira] * agiz, an, gecis);
+      sesli.gain.setTargetAtTime(birim.ses, an, Math.min(0.014, uzunluk * 0.25));
+      soluk.gain.setTargetAtTime(birim.soluk * 0.5, an, 0.006);
+      solukSuzgeci.frequency.setValueAtTime(birim.solukFrekansi * this.hiz, an);
+      an += uzunluk;
+    }
+    sesli.gain.setTargetAtTime(0, an, 0.03);
+    soluk.gain.setTargetAtTime(0, an, 0.02);
+    for (const kaynak of kaynaklar) {
+      kaynak.start(bas);
+      kaynak.stop(an + 0.25);
+    }
+    this.yankili(boy > 1.6 ? 0.3 : 0.08, () => this.bagla(cikis, false));
+    return sure;
+  }
+
   /** Güç toplama: yükselen bir uğultu; ağır güçte uzun ve gümbürtülü. */
   gucToplama(element: ElementKimligi, sure: number): void {
     const taban = { kor: 110, ayaz: 260, filiz: 170, firtina: 220, dalga: 140, kaya: 80 }[element];
@@ -505,6 +684,34 @@ class SesMotoru {
   agirAdim(boy: number): void {
     this.ton({ frekans: [80, 32], sure: 0.18, dalga: "sine", siddet: Math.min(0.6, 0.15 * boy) });
     this.hisirti({ sure: 0.12, suzgec: [420, 110], siddet: Math.min(0.7, 0.16 * boy), tur: "lowpass" });
+  }
+
+  /** Ağacın dibinden toplanan kuru dalın çıtırtısı. */
+  dalKirilmasi(): void {
+    for (const [gecikme, f] of [[0, 1500], [0.07, 1150], [0.12, 1800]] as const) {
+      this.hisirti({ sure: 0.05, suzgec: [f, f * 0.5], siddet: 0.75, gecikme });
+      this.ton({ frekans: [f * 0.35, f * 0.16], sure: 0.05, dalga: "triangle", siddet: 0.2, gecikme });
+    }
+  }
+
+  /** Tomruğun yerine oturması: tok bir tahta sesi. */
+  tomruk(): void {
+    this.ton({ frekans: [210 + Math.random() * 60, 95], sure: 0.16, dalga: "triangle", siddet: 0.9 });
+    this.hisirti({ sure: 0.08, suzgec: [900, 300], siddet: 0.8 });
+    this.hisirti({ sure: 0.3, suzgec: [1400, 500], siddet: 0.5, gecikme: 0.05 });
+  }
+
+  /** Küreğin suya dalıp suyu itmesi. */
+  kurek(): void {
+    this.hisirti({ sure: 0.42, suzgec: [500, 1300], siddet: 0.95, tur: "lowpass" });
+    this.hisirti({ sure: 0.22, suzgec: [2600, 1200], siddet: 0.6, gecikme: 0.12 });
+    this.ton({ frekans: [240, 150], sure: 0.1, dalga: "triangle", siddet: 0.08 });
+  }
+
+  /** Suya basılması. */
+  suSicramasi(): void {
+    this.hisirti({ sure: 0.35, suzgec: [1800, 500], siddet: 0.6 });
+    this.ton({ frekans: [380, 130], sure: 0.14, dalga: "sine", siddet: 0.2 });
   }
 
   /** Bir kanat vuruşu. */

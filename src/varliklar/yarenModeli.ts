@@ -178,6 +178,8 @@ export class YarenModeli {
   /** Üstünde eğitmen mi var; kanatları inip kalkarken gövde az oynar. */
   binekli = false;
 
+  /** Adını söylerken başını kaldırıp hece hece oynatmasının kalan süresi (saniye). */
+  private seslenme = 0;
   /** Yan yatma oranı: 0 ayakta, 1 bayılmış. `bayilt` ile değişir. */
   private yatma = 0;
   private yatmaHedefi = 0;
@@ -264,6 +266,11 @@ export class YarenModeli {
     }
 
     if (golgeler) for (const ag of this.aglar) golgeler.addShadowCaster(ag);
+  }
+
+  /** Adını söylüyor: verilen süre boyunca başını kaldırıp hece hece oynatır. */
+  seslen(sure: number): void {
+    this.seslenme = Math.max(this.seslenme, sure);
   }
 
   /**
@@ -470,6 +477,8 @@ export class YarenModeli {
     if (bas) {
       const darbe = this.sarsinti > 0 ? Math.sin((this.sarsinti / this.sarsintiSuresi) * Math.PI) * Math.min(2, this.sarsintiSiddeti) : 0;
       const sersem = this.sersemlik > 0 ? Math.min(1, this.sersemlik * 3) : 0;
+      this.seslenme = Math.max(0, this.seslenme - dt);
+      const soz = Math.min(1, this.seslenme * 6);
       bas.rotation.x =
         (hareketli ? Math.sin(this.faz * 2 + 0.6) * 0.05 : nefes * 0.02) +
         p.bas +
@@ -477,7 +486,9 @@ export class YarenModeli {
         tetik * 0.08 +
         bitkin * 0.22 +
         this.darbeZ * darbe * 0.3 +
-        sersem * Math.cos(this.zaman * 7) * 0.16;
+        sersem * Math.cos(this.zaman * 7) * 0.16 -
+        soz * (0.16 + Math.sin(this.zaman * 21) * 0.13);
+      bas.scaling.y = 1 + soz * Math.sin(this.zaman * 21) * 0.05;
       bas.rotation.y += (kistir(this.basBakisi, -1, 1) - bas.rotation.y) * yumusatma(6, dt);
       bas.rotation.z = sersem * Math.sin(this.zaman * 7) * 0.24 - this.darbeX * darbe * 0.25;
     }

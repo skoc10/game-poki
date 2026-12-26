@@ -537,12 +537,6 @@ button.ikincil kbd {
   line-height: 1.35;
 }
 
-.danisman .danisman-alt {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--krem-soluk);
-}
-
 /* Binekteyken hız ve yükseklik */
 .binek {
   position: fixed;
@@ -707,6 +701,12 @@ button.ikincil kbd {
   background: #f0688a;
 }
 
+.simge.odun {
+  height: 9px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e2bd82 0 28%, #8f6237 28%);
+}
+
 /* Güçlü darbelerde ekranı bir an kaplayan ışık. */
 .parlama {
   position: fixed;
@@ -809,6 +809,37 @@ button.ikincil kbd {
 
 .sayi.bize {
   color: #ff9478;
+}
+
+/* Yarenin söylediği ad: başının üstündeki konuşma balonu */
+.soz {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 4px 12px 5px;
+  border-radius: 14px 14px 14px 3px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #17383a;
+  background: rgba(250, 245, 230, 0.94);
+  box-shadow: 0 3px 10px rgba(8, 24, 26, 0.28);
+  animation: soz 1.5s ease-out forwards;
+}
+
+@keyframes soz {
+  from {
+    opacity: 0;
+    margin-top: 10px;
+  }
+  12%,
+  75% {
+    opacity: 1;
+    margin-top: 0;
+  }
+  to {
+    opacity: 0;
+    margin-top: -14px;
+  }
 }
 
 @keyframes yuksel {

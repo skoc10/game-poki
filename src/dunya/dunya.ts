@@ -7,32 +7,22 @@ import {
   type Scene,
 } from "@babylonjs/core";
 import { ADALAR, adaYerlesimUret, lavGolu, type AdaTanimi } from "./adalar";
-import { Arazi, SU_SEVIYESI } from "./arazi";
+import { Arazi } from "./arazi";
 import { araziAgiOlustur } from "./araziAgi";
 import { bitkiOrnekleri } from "./bitkiOrtusu";
+import { otlarIcinde } from "./bitkiRuzgari";
 import { EngelIzgarasi } from "./carpisma";
 import { disYerlesimUret } from "./disYaban";
 import { dekorEngelleri, dekorOrnekleri } from "./dekorDuzeni";
-import { gokyuzuOlustur, isiklariKur } from "./gokyuzu";
+import { deniz } from "./deniz";
+import { ruzgar, ruzgarHesapla } from "./hava";
+import { Gokyuzu } from "./gokyuzu";
 import type { ModelKutuphanesi } from "./modelKutuphanesi";
 import { modelleriDiz } from "./modelSahnesi";
+import { SuYuzeyi } from "./suYuzeyi";
 import { UstaOcagi } from "./ustaOcagi";
 import { yapiEngelleri, yapiOrnekleri } from "./yapiDuzeni";
 import { ENGEL_YARICAPI, yerlesimUret, type Yerlesim } from "./yerlesim";
-
-function suOlustur(sahne: Scene): Mesh {
-  // Deniz ufka kadar uzanır; arazinin kenarı suyun altında kaldığı için görünmez.
-  const su = MeshBuilder.CreateGround("su", { width: 3200, height: 3200 }, sahne);
-  su.position.y = SU_SEVIYESI;
-  const malzeme = new StandardMaterial("suMalzemesi", sahne);
-  malzeme.diffuseColor = new Color3(0.2, 0.52, 0.72);
-  malzeme.specularColor = new Color3(0.35, 0.35, 0.35);
-  malzeme.specularPower = 48;
-  malzeme.alpha = 0.76;
-  su.material = malzeme;
-  su.isPickable = false;
-  return su;
-}
 
 /** Uzak adanın örtüsü, kamera kıyısına bu kadar yaklaşınca çizilir; ötesini sis örter (metre). */
 const ADA_GORUSU = 330;
@@ -59,7 +49,8 @@ export class Dunya {
   readonly golgeler: CascadedShadowGenerator;
   readonly yerlesimler: Yerlesim[];
   readonly ustaOcagi: UstaOcagi;
-  private readonly su: Mesh;
+  readonly gokyuzu: Gokyuzu;
+  private readonly su: SuYuzeyi;
   /** Su yüzeyinde duran, suyla birlikte dalgalanan modeller: nilüferler, kano. */
   private readonly yuzenler: Mesh[];
   private readonly lav: Mesh;
@@ -71,10 +62,10 @@ export class Dunya {
    * @param modeller Önceden indirilmiş çevre modelleri.
    */
   constructor(sahne: Scene, modeller: ModelKutuphanesi) {
-    gokyuzuOlustur(sahne);
-    this.golgeler = isiklariKur(sahne);
+    this.gokyuzu = new Gokyuzu(sahne);
+    this.golgeler = this.gokyuzu.golgeler;
     araziAgiOlustur(sahne, this.arazi);
-    this.su = suOlustur(sahne);
+    this.su = new SuYuzeyi(sahne, this.arazi);
     this.ustaOcagi = new UstaOcagi(sahne, this.arazi, this.engeller, this.golgeler);
 
     this.yerlesimler = [...yerlesimUret(this.arazi), ...disYerlesimUret(this.arazi)];
@@ -116,9 +107,14 @@ export class Dunya {
    * @param oyuncu Eğitmenin konumu.
    * @param kamera Kameranın konumu.
    */
-  guncelle(dt: number, zaman: number, oyuncu: { x: number; z: number }, kamera: { x: number; z: number }): void {
+  guncelle(dt: number, zaman: number, oyuncu: { x: number; z: number }, kamera: { x: number; y: number; z: number }): void {
+    deniz.zaman = zaman;
+    Object.assign(ruzgar, ruzgarHesapla(zaman));
+    otlarIcinde.x = oyuncu.x;
+    otlarIcinde.z = oyuncu.z;
+    this.gokyuzu.guncelle(dt, zaman);
+    this.su.guncelle(zaman, kamera, this.gokyuzu.durum);
     const dalga = Math.sin(zaman * 0.8) * 0.03;
-    this.su.position.y = SU_SEVIYESI + dalga;
     for (const ag of this.yuzenler) ag.position.y = dalga;
     this.lav.scaling.setAll(1 + Math.sin(zaman * 0.6) * 0.03);
     for (const grup of this.adaAglari) {

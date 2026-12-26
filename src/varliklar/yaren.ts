@@ -2,6 +2,7 @@ import { gucAdi, kademe, yarenAdi } from "../veri/evrimler";
 import type { Scene } from "@babylonjs/core";
 import { aciFarki, kistir, yumusatma } from "../cekirdek/matematik";
 import { SU_SEVIYESI } from "../dunya/arazi";
+import { deniz } from "../dunya/deniz";
 import type { Dunya } from "../dunya/dunya";
 import { EngelIzgarasi } from "../dunya/carpisma";
 import { HAVA_SINIRI, KARA_SINIRI, SU_SINIRI, hareketCozumle, type HareketSiniri } from "../dunya/hareket";
@@ -19,8 +20,9 @@ import { YarenModeli } from "./yarenModeli";
  * - takip: liderin izini sürer.
  * - serbest: nereye gideceğini dışarıdan alır (yabanıl dolaşma, dövüş).
  * - binek: sırtındaki eğitmen onu sürer.
+ * - salda: salın güvertesinde durur.
  */
-export type YarenDurumu = "bekliyor" | "iniyor" | "takip" | "serbest" | "binek";
+export type YarenDurumu = "bekliyor" | "iniyor" | "takip" | "serbest" | "binek" | "salda";
 
 /** Yareni kurarken verilebilecek ek bilgiler. */
 export interface YarenSecenekleri {
@@ -47,6 +49,8 @@ const RAHAT_ARALIK = 1.2;
 const ARALIK_KAZANCI = 3;
 /** Lider bundan uzaklaşırsa yaren yanına ışınlanır. */
 const ISINLANMA_MESAFESI = 32;
+/** Yüzen ve uçan yarenin, geride kalınca koşu hızının kaç katına çıkabildiği. */
+const YELKENE_YETISME = 1.75;
 /** İz bundan uzunsa yaren arayı kapatmak için koşar. */
 const KOSMA_IZ_UZUNLUGU = 6;
 const INIS_SURESI = 0.42;
@@ -316,6 +320,35 @@ export class Yaren {
     this.surus = { x, z, hizli, dikey };
   }
 
+  /** Salın güvertesine çıkar; artık yerini `guverteyeKoy` belirler. */
+  guverteyeCik(): void {
+    this.durum = "salda";
+    this.inis = null;
+    this.yukseklik = 0;
+    this.niyet = null;
+    this.bakis = null;
+  }
+
+  /** Güvertedeki yerini ve salın yatışını verir; her karede çağrılır. */
+  guverteyeKoy(yer: { x: number; y: number; z: number }, yon: number, burun: number, yalpa: number): void {
+    if (this.durum !== "salda") return;
+    this.x = yer.x;
+    this.z = yer.z;
+    this.yon = yon;
+    this.model.burun = burun;
+    this.model.yalpa = yalpa;
+    this.model.kok.position.set(yer.x, yer.y, yer.z);
+    this.model.kok.rotation.y = yon;
+  }
+
+  /** Güverteden iner ve yeniden eğitmenin peşine takılır. */
+  guverteden(): void {
+    if (this.durum !== "salda") return;
+    this.model.burun = 0;
+    this.model.yalpa = 0;
+    this.takibeDon();
+  }
+
   /** Yareni yukarı fırlatır: darbeyle havalanma ya da sıçrama (metre/saniye). İri yaren az kalkar. */
   sicra(hiz: number): void {
     if (hiz > this.dikeyHiz) this.dikeyHiz = hiz;
@@ -444,9 +477,17 @@ export class Yaren {
     else if (this.durum === "iniyor") this.minderdenIn(dt, lider);
     else if (this.durum === "serbest") this.serbestYuru(dt);
     else if (this.durum === "binek") this.binekYuru(dt);
-    else this.bekle(dt, lider);
+    else if (this.durum === "bekliyor") this.bekle(dt, lider);
 
     const kok = this.model.kok;
+    if (this.durum === "salda") {
+      // Yerini sal belirler; yaren güvertede durup çevresine bakınır.
+      this.hiz = 0;
+      this.model.basBakisi = Math.sin(deniz.zaman * 0.5) * 0.7;
+      this.model.ucuyor = false;
+      this.model.canlandir(dt, 0);
+      return;
+    }
     kok.position.x = this.x;
     kok.position.z = this.z;
     // Uçan yaren havalanır ve iner; yabanda yüksekten, eğitmeninin yanında ve dövüşte alçaktan uçar.
@@ -485,7 +526,7 @@ export class Yaren {
   private zemin(): number {
     const arazi = this.dunya.arazi.yukseklik(this.x, this.z);
     // Deniz yareni suda sırtı dışarıda yüzer; uçan yaren suyun üstünde kalır.
-    if (this.tur.yasam === "su") return Math.max(arazi, SU_SEVIYESI - this.gorunum.boy * this.olcek * 0.62);
+    if (this.tur.yasam === "su") return Math.max(arazi, deniz.yuzey(this.x, this.z, SU_SEVIYESI - arazi) - this.gorunum.boy * this.olcek * 0.62);
     if (this.tur.yasam === "hava") return Math.max(arazi, SU_SEVIYESI);
     return Math.max(arazi, SU_SEVIYESI - 0.3);
   }
@@ -650,6 +691,8 @@ export class Yaren {
     let yonX = 0;
     let yonZ = 0;
     let hedefHiz = 0;
+    // Yüzen ve uçan yaren, yelken açmış salın hızına da yetişir.
+    const azamiHiz = this.tur.yasam === "su" || this.tur.yasam === "hava" ? KOSU_HIZI * YELKENE_YETISME : KOSU_HIZI;
     if (hedef) {
       const dx = hedef.x - this.x;
       const dz = hedef.z - this.z;
@@ -660,8 +703,8 @@ export class Yaren {
       // temposuna kendiliğinden uyar. İz çok uzadıysa koşarak yetişir.
       hedefHiz =
         this.iz.uzunluk > KOSMA_IZ_UZUNLUGU
-          ? KOSU_HIZI
-          : kistir((lidereUzaklik - RAHAT_ARALIK) * ARALIK_KAZANCI, EN_DUSUK_HIZ, KOSU_HIZI);
+          ? azamiHiz
+          : kistir((lidereUzaklik - RAHAT_ARALIK) * ARALIK_KAZANCI, EN_DUSUK_HIZ, azamiHiz);
     }
 
     const ivme = yumusatma(hedef ? 10 : 14, dt);

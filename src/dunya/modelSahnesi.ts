@@ -10,6 +10,7 @@ import {
 import { duzRenk } from "../cekirdek/malzeme";
 import type { ModelVerisi } from "../cekirdek/modelVerisi";
 import { MODELLER, type ModelKimligi } from "../veri/modeller";
+import { bitkiMalzemesi } from "./bitkiRuzgari";
 import type { ModelKutuphanesi } from "./modelKutuphanesi";
 
 /** Bir modelin sahnedeki tek kopyası. */
@@ -44,7 +45,7 @@ function sarimTersMi(): boolean {
   return tersSarim;
 }
 
-function agOlustur(sahne: Scene, ad: string, veri: ModelVerisi): Mesh {
+function agOlustur(sahne: Scene, ad: ModelKimligi, veri: ModelVerisi): Mesh {
   const ters = sarimTersMi();
   const indisler = new Uint32Array(veri.ucgenSayisi * 3);
   for (let i = 0; i < veri.ucgenSayisi; i++) {
@@ -60,7 +61,7 @@ function agOlustur(sahne: Scene, ad: string, veri: ModelVerisi): Mesh {
 
   const ag = new Mesh(ad, sahne);
   koseler.applyToMesh(ag);
-  ag.material = duzRenk(sahne, "modelMalzemesi", 1, 1, 1);
+  ag.material = bitkiMalzemesi(sahne, ad) ?? duzRenk(sahne, "modelMalzemesi", 1, 1, 1);
   ag.receiveShadows = true;
   ag.isPickable = false;
   return ag;

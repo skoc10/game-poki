@@ -1,6 +1,7 @@
 import { Vector3, type Scene } from "@babylonjs/core";
 import { kistir } from "../cekirdek/matematik";
 import { ses } from "../cekirdek/ses";
+import { yarenSesi } from "../cekirdek/yarenSesi";
 import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { hasarUygula, ozellikler } from "../kurallar/birey";
@@ -492,6 +493,8 @@ export class Dovus {
       ses.gucToplama(element, sure);
       if (buyuk) ses.kukreme(yaren.boy, "ofke");
     });
+    // Gücünü adını haykırarak atar.
+    yarenSesi.seslen(yaren, "guc", buyuk ? 0.35 : 0);
     // Komutsuz yarenler güçlerini biraz düzensiz aralıklarla atar ki ezberlenmesin.
     taraf.bekleme[sira] = guc.bekleme * (taraf.komutlu ? 1 : 1.1 + this.rastgele() * 0.5);
     // Art arda iki güç atılmasın diye öbür güçler de kısa bir süre bekler.
@@ -636,10 +639,12 @@ export class Dovus {
         ses.gucCarpmasi(etkili ? "etkili" : carpan < 1 ? "zayif" : "olagan", element, agir);
         if (agir && carpan >= 1 && !bayildi) ses.kukreme(hedef.boy, "aci");
       });
+      if (agir && carpan >= 1 && !bayildi) yarenSesi.seslen(hedef, "aci", 0.25);
     }
     if (bayildi) {
       toz(this.sahne, hedef.x, zemin, hedef.z, 18, boy * 1.5);
       ses.bayilma();
+      yarenSesi.seslen(hedef, "bitkin", 0.5);
     }
   }
 

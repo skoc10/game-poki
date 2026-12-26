@@ -353,7 +353,7 @@ Sonradan eklenenler: gökte Ebrukanat (Filiz, dev) ve Ayazkuş (Ayaz, yırtıcı
 
 **Tabletle tarama.** `T` tableti açar; kamera omuz üstüne kayar, ekranın ortasında bir imleç belirir. İmlecin altındaki yarenin (130 m'ye kadar) seviyesi, yoldaşla seviye farkı, elementi, güç puanı, özellikleri, güçleri, alfa olup olmadığı ve türün koleksiyonda bulunup bulunmadığı gösterilir.
 
-**Uzak adalar.** Açık denizde dört ada daha vardır; dünya yaklaşık 1200 metre çapındadır ve arazi parça parça çizilir. Adalara uçarak ya da yüzen bir binekle gidilir:
+**Uzak adalar.** Açık denizde dört ada daha vardır; dünya yaklaşık 1200 metre çapındadır ve arazi parça parça çizilir. Adalara salla, uçarak ya da yüzen bir binekle gidilir:
 
 | Ada | Yarenler |
 |---|---|
@@ -363,6 +363,12 @@ Sonradan eklenenler: gökte Ebrukanat (Filiz, dev) ve Ayazkuş (Ayaz, yırtıcı
 | Boran Kayalıkları | Gökbal (Fırtına, dev, gök), Kıvılca, Tıkır |
 
 Açık denizde Kılıçay (Dalga, binilen hızlı sürü) yüzer. Bir Dalgeyik sürüsü Çayırova'dadır; oyuncu binmeyi erkenden dener.
+
+**Sal.** Oyuncu ağaç diplerinden altı kuru dal toplar ve deniz kıyısında salını yapar; bir ağaç iki dakikada yeniden dal verir. Kürekle ağır, yelkenle hızlı gidilir; yelkenin hızı rüzgârın yönüne bağlıdır. Ufak yarenler güvertede yolculuk eder, yüzenler ve uçanlar salı izler, sığmayan devler karaya çıkana dek kristalinde bekler. Açık denizde yalnızca yüzen ve uçan yarenler dövüşebilir. Yırtıcılar sala saldırmaz.
+
+**Yarenlerin sesi.** Her yaren yalnızca kendi adını ve onun hecelerini söyler. Sesin inceliği ve hızı yarenin boyundan ve türünden gelir. Danışman konuşmaz, yalnızca yazar.
+
+**Gün ve hava.** Bir gün 16 dakikadır; yaklaşık onda yedisi gündüzdür. Gece görüş kapanmayacak kadar aydınlıktır. Rüzgâr esip diner; ağaçları, otları ve yelkeni aynı rüzgâr oynatır. Suyun dalgası sala, yüzen yarenlere ve görüntüye aynı kuraldan gelir. Yağmur ve sis henüz yok.
 
 Obalar ve arenalar henüz Dış Yaban'a yayılmadı.
 
@@ -411,7 +417,7 @@ Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip
 | `1`–`4`, `Boşluk`, `Z`, `Tab` | Dövüş komutları (bkz. 6.1); şu an `1` `2` `3` |
 | `G` / `B` | Destek yaren çağır / destekleri geri al |
 | `T` | Tabletle tara (eklendi) |
-| `M` | Harita |
+| `M` | Yarenlerin sesini aç, kapat (harita eklenince tuşu ayrıca belirlenecek) |
 | `Esc` | Menü |
 
 ## 13. Teknik plan
@@ -514,7 +520,7 @@ Daha önceki aşamalardan kalanlar:
 - Seçilmeyen iki yaren odada minderlerinde kalıyor. Onlara ne olacağı (usta mı bakacak, rakip eğitmenler mi alacak) hikâyeyle birlikte belirlenecek.
 - Eğitmenle yoldaş birbirine çarpmıyor; eğitmen yoldaşın içinden geçebiliyor.
 - Usta Ocağı'nda henüz usta yok; tanışmayı ve ilk görevi verecek karakter Çayırova aşamasında eklenecek.
-- Yayın derlemesi tek parça ve büyük (yaklaşık 7,3 MB, sıkıştırılmış 1,6 MB), çünkü Babylon.js'in tamamı pakete giriyor. Yayından önce yalnızca kullanılan parçalar alınacak biçimde küçültülecek.
+- Yayın derlemesi tek parça ve büyük (yaklaşık 7,6 MB, sıkıştırılmış 1,7 MB), çünkü Babylon.js'in tamamı pakete giriyor. Yayından önce yalnızca kullanılan parçalar alınacak biçimde küçültülecek.
 
 A0–A10 birlikte oyunun "dikey dilimi"dir: bütün sistemlerin tek bölgede çalıştığı sürüm. Kalan bölgeler bunun üzerine içerik eklemektir.
 
@@ -528,5 +534,5 @@ Bunlar ilerleyen adımlarda soru-cevapla netleştirilecek:
 2. **Eşyalar ve ekonomi.** Kristaller ve şifa yiyecekleri arenalardan ve obalardan kazanılıyor. Farklı kristal türleri, dükkân ve para olsun mu?
 3. **İsimler.** Oyunun adı, yaren ve yer adları.
 4. **Görsel stil.** Renk paleti, yarenlerin ne kadar sade ya da ayrıntılı olacağı.
-5. **Gece-gündüz ve hava.** Bütün dünyada mı, yalnızca gereken bölgelerde mi?
+5. **Hava.** Gece-gündüz ve rüzgâr bütün dünyada var. Yağmur, kar ve sis eklenecek mi; gecenin yarenlere etkisi olacak mı?
 6. **Ses ve müzik.** Kaynağı (özgün ya da CC0) ve tarzı.
