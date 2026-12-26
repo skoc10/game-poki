@@ -30,7 +30,7 @@ Bu belgedeki bütün isimler taslaktır ve değiştirilebilir.
 | Görünüm | 3D, üçüncü şahıs |
 | Platform | Sadece bilgisayar (klavye + fare), tarayıcıda çalışır |
 | Motor | Babylon.js + TypeScript |
-| Görseller | Çevre için hazır ücretsiz (CC0) modeller; yaratıklar ve karakterler kodla üretilen özgün low-poly modeller |
+| Görseller | Çevre için hazır ücretsiz (CC0) modeller; yaratıklar ve karakterler kodla üretilen özgün modeller; yarenler organik gövdeli ve dokulu, çevre low-poly |
 | Dil | Sadece Türkçe |
 | İlk sürüm kapsamı | 3 bölge, 30 yaratık formu, 9 rakip eğitmen, tam turnuva |
 | Sahadaki yaren sayısı | Bire bir; bayılanın yerine sıradaki çıkar |
@@ -368,6 +368,8 @@ Açık denizde Kılıçay (Dalga, binilen hızlı sürü) yüzer. Bir Dalgeyik s
 
 **Yarenlerin sesi.** Her yaren yalnızca kendi adını ve onun hecelerini söyler. Sesin inceliği ve hızı yarenin boyundan ve türünden gelir. Danışman konuşmaz, yalnızca yazar.
 
+**Dövüş kamerası.** Kamera iki yareni birlikte kadraja alır: aralarındaki eksene yandan bakar, uzaklığını boylarına ve aralarındaki mesafeye göre kurar, devlerde alçalır. Ağaç, tepe ya da eğitmen araya girince başka yana geçer. Oyuncu fareyi oynatınca üç saniye karışmaz (`src/kurallar/kadraj.ts`).
+
 **Gün ve hava.** Bir gün 16 dakikadır; yaklaşık onda yedisi gündüzdür. Gece görüş kapanmayacak kadar aydınlıktır. Rüzgâr esip diner; ağaçları, otları ve yelkeni aynı rüzgâr oynatır. Suyun dalgası sala, yüzen yarenlere ve görüntüye aynı kuraldan gelir. Yağmur ve sis henüz yok.
 
 Obalar ve arenalar henüz Dış Yaban'a yayılmadı.
@@ -426,7 +428,7 @@ Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip
 - **Çarpışma ve hareket:** kendi yalın sistemimiz. Zemin bir yükseklik ızgarasıdır, ağaç ve kaya gibi engeller yatay düzlemde dairelerdir; eğitmen ve yarenler aynı kurallarla yürür. Tam bir fizik motoru (Havok) ancak gerçekten gerekirse eklenecek. Bu yaklaşım üst üste binen katlara (köprü altı, çok katlı mağara) izin vermez; öyle bir yer tasarlanırsa yeniden ele alınır.
 - **Arayüz:** HTML/CSS katmanı (tablet, yaren ekranı, menüler). Türkçe karakterler ve keskin yazı için en sağlam yol.
 - **Çevre modelleri:** CC0 lisanslı hazır paketler. Şu an Kenney'nin Nature Kit ve Fantasy Town Kit paketleri kullanılıyor. Her paketin lisansı eklenirken tek tek doğrulanır ve `LISANSLAR.md` içinde listelenir. Modelleri oyunun kendi GLB okuyucusu yükler, renkleri oyunun paletine uyarlanır ve aynı modelin bütün kopyaları tek seferde çizilir.
-- **Yarenler ve karakterler:** kodla üretilir. Her yaren, gövde parçalarını ve renklerini tarif eden bir veri kaydından oluşturulur; yürüme, sıçrama, kanat çırpma gibi hareketler de kodla verilir. İleride elle yapılmış modellerle değiştirilebilir.
+- **Yarenler ve karakterler:** kodla üretilir. Her yaren, gövde parçalarını ve renklerini tarif eden bir veri kaydından oluşturulur: parçalar tek bir yumuşak gövdede kaynaştırılır, üstüne kürk, pul, tüy, kaya, kabuk ya da deri dokusu çizilir. Boylar metreyle, gerçek hayvanlara bakılarak verilir; uzaktaki yaren sade gövdesiyle çizilir; yürüme, sıçrama, kanat çırpma gibi hareketler de kodla verilir. İleride elle yapılmış modellerle değiştirilebilir.
 - **Güç efektleri:** parçacık sistemleri ve basit shader'lar (su, kor, buz, şimşek).
 - **Veri odaklı yapı:** yarenler, güçler, görevler, eğitmenler ve bölgeler veri dosyalarında tutulur. Yeni yaren eklemek kod yazmayı değil, veri eklemeyi gerektirir.
 - **Kurallar ayrı katmanda:** hasar, deneyim, yakalama ve evrim hesapları görüntüden bağımsız yazılır ve otomatik testlerle (Vitest) doğrulanır.
@@ -473,7 +475,7 @@ Her aşama, oynanıp denenebilen bir sürümle biter.
 A1'de yapılanlar:
 
 - Usta Ocağı: tek odalı ev, ocak, eşyalar ve üç minder. Oyuncu içerideyken çatı ve kameranın önündeki duvar kaybolur.
-- Üç başlangıç yareni koddan kurulur: Korpul (Kor), Çarkıl (Dalga), Tomur (Filiz). Görünümleri `src/veri/yarenler.ts` içinde veri olarak durur; yeni tür eklemek için model dosyası gerekmez.
+- Üç başlangıç yareni koddan kurulur: Korpul (Kor), Çarkıl (Dalga), Tomur (Filiz). Görünümleri `src/veri/gorunumler/` içinde veri olarak durur; yeni tür eklemek için model dosyası gerekmez.
 - Tanışma: yarene yaklaşınca `E`, kartta `Enter` ile yoldaş seçilir, `Esc` ile vazgeçilir.
 - Yoldaş takibi: yaren, eğitmenin geçtiği yolu izler (kapıdan geçer, engelin çevresinden dolanır), yanına gelince durur, çok geride kalırsa yanına ışınlanır.
 - Element çarkı kuralı yazıldı ve sınandı; savaşta kullanılacak.
@@ -492,7 +494,7 @@ A2–A5'te yapılanlar (ilk sürüm):
 - **Dövüş:** bakılan yaren hedef alınır; `F` yoldaşı dövüşe salar. İki yaren kendi başına yaklaşıp temel vuruş yapar; `1` ile imza gücü atılır (çark, top, diken, hilal biçimli efektler). Element üstünlüğü imza gücünde sayılır. Hasar sayıları yarenin üstünde uçuşur.
 - **Yakalama:** oyun tek Yuva Kristali ile başlar. `Q` ile atılan kristal yareni içine çeker, sallanır; tutarsa yaren koleksiyona girer ve kristal harcanır, tutmazsa kristal geri döner. Olasılık yarenin kalan canına, seviyesine ve mizacına bağlıdır; yırtıcı, canı yüzde kırkın altına inmeden kristali yarar.
 - **Seviye:** her yarenin seviyesi, deneyimi, canı ve dinlenmesi ayrıdır. Kazanmak, yakalamak ve yenilmek deneyim verir; seviye özellikleri artırır. Bayılan yaren 45 saniye dinlenir; oba ve ocak başında dinlenme hızlanır.
-- **Evrim:** yedi türün her birinin üç kademesi vardır (`src/veri/evrimler.ts`). Yaren 8. ve 16. seviyede evrilir: adı değişir (Korpul → Közpul → Alazpul, Çarkıl → Çağıl → Girdabıl, Tomur → Sürgün → Ulutomur, Pıtrak → Pıtırgan → Dikenbaş, Yelpir → Yelkanat → Boranpir, Tıkır → Kayır → Yalçır, Çıngı → Yalımçı → Alazdiş), boyu 1,3 ve 1,65 katına çıkar, can, saldırı ve savunması 1,25 ve 1,55 katına, imza gücünün hasarı 1,3 ve 1,7 katına çıkar; gücün adı "Güçlü" ve "Ulu" sıfatını alır, mermisi irileşir. Yüksek seviyeli yabanıl yarenler de evrilmiş kademeleriyle görünür. Kademeler şimdilik aynı modelin büyütülmüşüdür; kademeye özgü görünüm sonraki aşamadadır.
+- **Evrim:** yedi türün her birinin üç kademesi vardır (`src/veri/evrimler.ts`). Yaren 8. ve 16. seviyede evrilir: adı değişir (Korpul → Közpul → Alazpul, Çarkıl → Çağıl → Girdabıl, Tomur → Sürgün → Ulutomur, Pıtrak → Pıtırgan → Dikenbaş, Yelpir → Yelkanat → Boranpir, Tıkır → Kayır → Yalçır, Çıngı → Yalımçı → Alazdiş), boyu türüne göre 1,3–1,5 ve 1,65–2,3 katına çıkar, can, saldırı ve savunması 1,25 ve 1,55 katına, imza gücünün hasarı 1,3 ve 1,7 katına çıkar; gücün adı "Güçlü" ve "Ulu" sıfatını alır, mermisi irileşir. Yüksek seviyeli yabanıl yarenler de evrilmiş kademeleriyle görünür. Büyüdükçe gövde oranları da değişir (`src/veri/kademeGorunumu.ts`); kademeye özgü yeni parçalar sonraki aşamadadır.
 - **Dövüş hissi:** imza gücü atılmadan önce yaren 0,4 saniye güç toplar (çömelir, ışık tanecikleri gövdesine akar); güç yiyen yaren geri savrulur ve kısa süre sersemler, topladığı güç dağılır. Darbelerde ışık, kıvılcım, şok halkası ve toz çıkar; kamera sarsılır. Güçlü darbede zaman kısa süre, etkili darbede daha uzun, dövüşü bitiren darbede bir saniyeye yakın ağırlaşır; son darbede kamera bayılan yarene yaklaşır ve sinema şeritleri iner. Kristalin son sallanışı ve evrim anı da ağır çekimdedir (`src/cekirdek/zamanAkisi.ts`). Eğitmen komut verirken hedefi gösterir, kristali kolunu savurarak atar.
 - **Ses:** bütün sesler Web Audio ile o anda üretilir, ses dosyası yoktur (`src/cekirdek/ses.ts`): vuruş, güç toplama, her güç biçimine ayrı atış sesi, etkiye göre değişen çarpma, bayılma, kristal, yakalama, seviye, evrim, arena zaferi. Ağır çekimde sesler de pesleşir. Müzik henüz yok.
 - **Görüntü:** ışıyan yüzeylerde ışıma (bloom), kenar yumuşatma, karşıtlık ve köşe kararması; yarenlerde ve eğitmende kenar ışığı, gözlerde ışık; eğitmene yüz, kemer, kristal ve nakış ayrıntıları.
@@ -505,7 +507,7 @@ Bu aşamalardan kalanlar:
 
 - Dövüşte tek güç var; dört güç yuvası, enerji, kaçınma ve duruş A6'da gelecek. Rakip yarenler yalnızca yaklaşıp vurur ve gücünü hazır oldukça atar.
 - Yakalamada tek yol var (zayıflat, kristal at); mizaca özgü yollar (besleme, oyun, sabır) A7'de gelecek.
-- Kullanıma göre özellik gelişimi henüz yok. Evrim yalnızca seviyeyle olur; kademelerin kendine özgü görünümü ve yeni güçleri yok.
+- Kullanıma göre özellik gelişimi henüz yok. Evrim yalnızca seviyeyle olur; kademelerin gövde oranları değişir ama kendine özgü yeni parçaları ve güçleri yok.
 - Harita büyütülmedi: obalar ve arenalar şimdiki 210 metrelik alana yerleştirildi. Büyük harita A10'da.
 - İlerleme kaydedilmiyor; sayfa yenilenince oyun baştan başlar.
 - Kare hızı gerçek bir tarayıcı penceresinde ölçülmedi; yalnızca uygulamanın kısıtlı önizleme bölmesinde denendi.

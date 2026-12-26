@@ -24,8 +24,8 @@ export interface EvrimKademesi {
 export const EVRIM_SEVIYELERI = [8, 16] as const;
 
 /**
- * @param boylar İkinci ve üçüncü kademenin boy çarpanı. Zaten iri olan devler
- *   evrilince daha az büyür; yoksa ağaçları aşarlardı.
+ * @param boylar İkinci ve üçüncü kademenin boy çarpanı. Küçük doğan tür
+ *   erişkinliğe katlanarak büyür; zaten iri olan devler evrilince az büyür.
  */
 function kademeler(
   adlar: readonly [string, string, string],
@@ -42,22 +42,22 @@ const DEV_BOYLARI = [1.14, 1.3] as const;
 const ALFA_BOYLARI = [1.12, 1.25] as const;
 
 export const EVRIMLER: Record<YarenKimligi, readonly EvrimKademesi[]> = {
-  korpul: kademeler(["Korpul", "Közpul", "Alazpul"]),
-  carkil: kademeler(["Çarkıl", "Çağıl", "Girdabıl"]),
-  tomur: kademeler(["Tomur", "Sürgün", "Ulutomur"]),
-  pitrak: kademeler(["Pıtrak", "Pıtırgan", "Dikenbaş"]),
+  korpul: kademeler(["Korpul", "Közpul", "Alazpul"], [1.5, 2.3]),
+  carkil: kademeler(["Çarkıl", "Çağıl", "Girdabıl"], [1.4, 1.95]),
+  tomur: kademeler(["Tomur", "Sürgün", "Ulutomur"], [1.45, 2.1]),
+  pitrak: kademeler(["Pıtrak", "Pıtırgan", "Dikenbaş"], [1.35, 1.75]),
   yelpir: kademeler(["Yelpir", "Yelkanat", "Boranpir"]),
-  tikir: kademeler(["Tıkır", "Kayır", "Yalçır"]),
+  tikir: kademeler(["Tıkır", "Kayır", "Yalçır"], [1.4, 1.9]),
   cingi: kademeler(["Çıngı", "Yalımçı", "Alazdiş"]),
   dagbas: kademeler(["Dağbaş", "Yalçınbaş", "Sıradağ"], DEV_BOYLARI),
   ulukok: kademeler(["Ulukök", "Koruhan", "Ormanata"], DEV_BOYLARI),
   gurbuz: kademeler(["Gürbuz", "Gürboğa", "Gökboğa"], [1.2, 1.4]),
   karlan: kademeler(["Karlan", "Buzlan", "Tipilan"], DEV_BOYLARI),
-  yunsu: kademeler(["Yunsu", "Dalgayüz", "Engintay"]),
-  kitir: kademeler(["Kıtır", "Kıskan", "Zırhkıskaç"]),
-  buzgan: kademeler(["Buzgan", "Kırağan", "Tipihan"]),
+  yunsu: kademeler(["Yunsu", "Dalgayüz", "Engintay"], [1.5, 2.2]),
+  kitir: kademeler(["Kıtır", "Kıskan", "Zırhkıskaç"], [1.4, 1.9]),
+  buzgan: kademeler(["Buzgan", "Kırağan", "Tipihan"], [1.35, 1.75]),
   derinbey: kademeler(["Derinbey", "Enginhan", "Ummanhan"], DEV_BOYLARI),
-  cirpi: kademeler(["Çırpı", "Kanatçı", "Boranca"]),
+  cirpi: kademeler(["Çırpı", "Kanatçı", "Boranca"], [1.35, 1.75]),
   korkanat: kademeler(["Korkanat", "Alazkanat", "Güneşkanat"], [1.2, 1.4]),
   bulutay: kademeler(["Bulutay", "Gökyay", "Semahan"], DEV_BOYLARI),
   ebrukanat: kademeler(["Ebrukanat", "Ebruhan", "Ebrusultan"], DEV_BOYLARI),

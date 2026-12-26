@@ -1,4 +1,5 @@
 import { kistir } from "../cekirdek/matematik";
+import { yoluSikla } from "./parcaOlcusu";
 import type { YarenGorunumu, YarenTuru } from "../veri/yarenTuru";
 
 /** Eğitmeni taşıyabilmek için gereken en küçük gövde yarıçapı (metre). */
@@ -29,31 +30,33 @@ const yerler = new WeakMap<YarenGorunumu, readonly [number, number, number]>();
 
 /**
  * Eğitmenin sırtta oturacağı nokta, gövde eklemine göre. Türde verilmemişse
- * gövdenin yuvarlak ve köşeli parçalarının sırt çizgisindeki en düz yerinden
- * bulunur; sivri parçalar (diken, boynuz) oturulacak yer sayılmaz.
+ * gövdenin etli parçalarının sırt çizgisinden bulunur; sivri parçalar
+ * (diken, boynuz) oturulacak yer sayılmaz.
  */
 export function binekYeri(gorunum: YarenGorunumu): readonly [number, number, number] {
-  if (gorunum.binis) return gorunum.binis;
-  const hazir = yerler.get(gorunum);
-  if (hazir) return hazir;
-  const parcalar = gorunum.parcalar.filter(
-    (parca) => (parca.eklem ?? "govde") === "govde" && (parca.sekil === "kure" || parca.sekil === "kutu"),
-  );
-  const ustu = (z: number): number => {
-    let tepe = -Infinity;
-    for (const { sekil, boyut, konum } of parcalar) {
-      const x = Math.abs(konum[0]) / (boyut[0] / 2);
-      const uzak = Math.abs(z - konum[2]) / (boyut[2] / 2);
-      if (sekil === "kure") {
-        const kalan = 1 - x * x - uzak * uzak;
-        if (kalan > 0) tepe = Math.max(tepe, konum[1] + (boyut[1] / 2) * Math.sqrt(kalan));
-      } else if (x <= 1 && uzak <= 1) tepe = Math.max(tepe, konum[1] + boyut[1] / 2);
-    }
-    return tepe;
-  };
-  const z = -gorunum.yaricap * 0.1;
-  const y = ustu(z);
-  const yer = [0, Number.isFinite(y) ? y : gorunum.boy * 0.3, z] as const;
-  yerler.set(gorunum, yer);
+  let yer = yerler.get(gorunum);
+  if (!yer) {
+    const [gx, gy, gz] = gorunum.eklemler.govde;
+    const [x, y, z] = gorunum.binis ?? sirtNoktasi(gorunum);
+    yer = [x - gx, y - gy, z - gz];
+    yerler.set(gorunum, yer);
+  }
   return yer;
+}
+
+function sirtNoktasi(gorunum: YarenGorunumu): readonly [number, number, number] {
+  const z = gorunum.eklemler.govde[2] - gorunum.yaricap * 0.1;
+  let tepe = -Infinity;
+  for (const parca of gorunum.parcalar) {
+    if ((parca.eklem ?? "govde") !== "govde") continue;
+    if (parca.tur === "boru") {
+      for (const n of yoluSikla(parca.yol, 6)) if (Math.abs(n[0]) < n[3] && Math.abs(n[2] - z) < n[3] * 0.6) tepe = Math.max(tepe, n[1] + n[3] * (parca.basik?.[1] ?? 1));
+    } else if (parca.tur === "top" || parca.tur === "kutu") {
+      const x = Math.abs(parca.yer[0]) / (parca.boy[0] / 2);
+      const uzak = Math.abs(z - parca.yer[2]) / (parca.boy[2] / 2);
+      const kalan = parca.tur === "top" ? 1 - x * x - uzak * uzak : x <= 1 && uzak <= 1 ? 1 : -1;
+      if (kalan > 0) tepe = Math.max(tepe, parca.yer[1] + (parca.boy[1] / 2) * Math.sqrt(kalan));
+    }
+  }
+  return [0, Number.isFinite(tepe) ? tepe : gorunum.boy * 0.7, z];
 }

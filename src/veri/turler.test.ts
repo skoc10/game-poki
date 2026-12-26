@@ -12,7 +12,8 @@ describe("yaren türleri", () => {
     for (const kimlik of TURLER) {
       const { gorunum, ad } = YAREN_TURLERI[kimlik];
       for (const parca of gorunum.parcalar) {
-        expect(gorunum.renkler[parca.renk], `${ad}: ${parca.renk}`).toBeDefined();
+        // Renksiz oyuk yalnızca biçimi değiştirir.
+        if (parca.renk !== undefined || parca.tur !== "oyuk") expect(gorunum.renkler[parca.renk!], `${ad}: ${parca.renk}`).toBeDefined();
         expect(gorunum.eklemler[parca.eklem ?? "govde"], `${ad}: ${parca.eklem}`).toBeDefined();
       }
       expect(gorunum.yaricap).toBeGreaterThan(0);
@@ -34,7 +35,7 @@ describe("yaren türleri", () => {
       expect(alfa.savunma).toBeGreaterThan(1.3);
       expect(alfa.ad).not.toBe(tur.ad);
       for (const parca of alfa.gorunum.parcalar) {
-        expect(alfa.gorunum.renkler[parca.renk], `${alfa.ad}: ${parca.renk}`).toBeDefined();
+        if (parca.renk !== undefined || parca.tur !== "oyuk") expect(alfa.gorunum.renkler[parca.renk!], `${alfa.ad}: ${parca.renk}`).toBeDefined();
         expect(alfa.gorunum.eklemler[parca.eklem ?? "govde"], `${alfa.ad}: ${parca.eklem}`).toBeDefined();
       }
       // Küçük halini ele veren ışıyan yıldız.
