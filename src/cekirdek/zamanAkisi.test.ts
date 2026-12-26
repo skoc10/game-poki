@@ -44,4 +44,14 @@ describe("zaman akışı", () => {
       expect(akis.olcek).toBeLessThanOrEqual(1);
     }
   });
+
+  it("donma akışı neredeyse durdurur, bitince eski hızına hemen döner", () => {
+    const zaman = new ZamanAkisi();
+    zaman.don(0.06);
+    zaman.guncelle(0.016);
+    expect(zaman.olcek).toBeLessThan(0.1);
+    expect(zaman.olcek).toBeGreaterThan(0);
+    for (let i = 0; i < 4; i++) zaman.guncelle(0.016);
+    expect(zaman.olcek).toBeGreaterThan(0.95);
+  });
 });

@@ -6,6 +6,7 @@ import {
   type Mesh,
   type Scene,
 } from "@babylonjs/core";
+import { ADALAR, adaYerlesimUret, lavGolu, type AdaTanimi } from "./adalar";
 import { Arazi, SU_SEVIYESI } from "./arazi";
 import { araziAgiOlustur } from "./araziAgi";
 import { bitkiOrnekleri } from "./bitkiOrtusu";
@@ -33,6 +34,24 @@ function suOlustur(sahne: Scene): Mesh {
   return su;
 }
 
+/** Uzak adanın örtüsü, kamera kıyısına bu kadar yaklaşınca çizilir; ötesini sis örter (metre). */
+const ADA_GORUSU = 330;
+
+/** Köz Adası'nın kraterinde ağır ağır kabaran lav. */
+function lavOlustur(sahne: Scene, arazi: Arazi): Mesh {
+  const { x, y, z, r } = lavGolu(arazi);
+  const lav = MeshBuilder.CreateDisc("lav", { radius: r, tessellation: 24 }, sahne);
+  lav.rotation.x = Math.PI / 2;
+  lav.position.set(x, y, z);
+  const malzeme = new StandardMaterial("lavMalzemesi", sahne);
+  malzeme.disableLighting = true;
+  malzeme.emissiveColor = new Color3(1, 0.42, 0.1);
+  malzeme.backFaceCulling = false;
+  lav.material = malzeme;
+  lav.isPickable = false;
+  return lav;
+}
+
 /** Oyunun dünyası: ada, deniz, su, gökyüzü, ışıklar, bitki örtüsü, süsler ve engeller. */
 export class Dunya {
   readonly arazi = new Arazi();
@@ -43,6 +62,9 @@ export class Dunya {
   private readonly su: Mesh;
   /** Su yüzeyinde duran, suyla birlikte dalgalanan modeller: nilüferler, kano. */
   private readonly yuzenler: Mesh[];
+  private readonly lav: Mesh;
+  /** Uzak adaların ağaç ve kayaları; uzaktan çizilmezler. */
+  private readonly adaAglari: Array<{ ada: AdaTanimi; aglar: Mesh[]; gorunur: boolean }>;
 
   /**
    * Sahnenin etkin kamerası bu kurucudan önce oluşturulmuş olmalıdır.
@@ -67,6 +89,15 @@ export class Dunya {
     );
     this.yuzenler = modelleriDiz(sahne, modeller, [...bitkiOrnekleri(sudakiler), ...dekor.suda], this.golgeler);
 
+    this.lav = lavOlustur(sahne, this.arazi);
+    const adaYerleri = ADALAR.map((ada) => adaYerlesimUret(this.arazi, ada));
+    this.adaAglari = ADALAR.map((ada, i) => ({
+      ada,
+      aglar: modelleriDiz(sahne, modeller, bitkiOrnekleri(adaYerleri[i]!), this.golgeler),
+      gorunur: true,
+    }));
+    this.yerlesimler.push(...adaYerleri.flat());
+
     for (const yer of this.yerlesimler) {
       const r = ENGEL_YARICAPI[yer.tur] * yer.olcek;
       if (r > 0) this.engeller.ekle({ x: yer.x, z: yer.z, r });
@@ -89,6 +120,13 @@ export class Dunya {
     const dalga = Math.sin(zaman * 0.8) * 0.03;
     this.su.position.y = SU_SEVIYESI + dalga;
     for (const ag of this.yuzenler) ag.position.y = dalga;
+    this.lav.scaling.setAll(1 + Math.sin(zaman * 0.6) * 0.03);
+    for (const grup of this.adaAglari) {
+      const gorunur = Math.hypot(kamera.x - grup.ada.x, kamera.z - grup.ada.z) < grup.ada.r + ADA_GORUSU;
+      if (gorunur === grup.gorunur) continue;
+      grup.gorunur = gorunur;
+      for (const ag of grup.aglar) ag.setEnabled(gorunur);
+    }
     this.ustaOcagi.guncelle(dt, zaman, oyuncu.x, oyuncu.z, kamera.x, kamera.z);
   }
 }

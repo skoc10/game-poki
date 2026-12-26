@@ -62,7 +62,7 @@ describe("hareket", () => {
     let yaya = { x: -230, z: 0 };
     let yuzen = { x: -230, z: 0 };
     const bos = new EngelIzgarasi();
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 4200; i++) {
       yaya = hareketCozumle(arazi, bos, yaya.x, yaya.z, yaya.x - 0.1, yaya.z, R, YAYA_SINIRI);
       yuzen = hareketCozumle(arazi, bos, yuzen.x, yuzen.z, yuzen.x - 0.1, yuzen.z, R, SU_SINIRI);
     }

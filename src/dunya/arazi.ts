@@ -1,17 +1,20 @@
 import { kistir, parcayaUzaklik, yumusakAdim } from "../cekirdek/matematik";
 import { katmanliGurultu } from "../cekirdek/rastgele";
 import { DUZLUKLER, MEYDANLAR } from "../veri/yerler";
+import { adaYuksekligi } from "./adalar";
 
 /** Arazinin bir kenarının uzunluğu (metre). */
-export const ARAZI_BOYUTU = 760;
+export const ARAZI_BOYUTU = 1240;
 /** Bir kenardaki hücre sayısı. */
-export const HUCRE_SAYISI = 380;
+export const HUCRE_SAYISI = 620;
 /** Bir hücrenin kenar uzunluğu (metre). */
 export const HUCRE_BOYU = ARAZI_BOYUTU / HUCRE_SAYISI;
 /** Çayırova'nın, yani obaların ve arenaların bulunduğu iç alanın yarıçapı; ötesi Dış Yaban'dır. */
 export const ALAN_YARICAPI = 105;
-/** Dolaşılabilen dünyanın yarıçapı: ada ve çevresindeki deniz. Ötesine kimse geçemez. */
-export const DUNYA_YARICAPI = 352;
+/** Dolaşılabilen dünyanın yarıçapı: ana ada, çevresindeki deniz ve uzak adalar. Ötesine kimse geçemez. */
+export const DUNYA_YARICAPI = 600;
+/** Ana adanın kıyısı bu uzaklığın ötesine hiç uzanmaz; ötesi açık denizdir. */
+const ACIK_DENIZ = 352;
 /** Adanın kıyısının merkeze ortalama uzaklığı; kıyı girintili çıkıntılıdır. */
 export const KIYI_YARICAPI = 285;
 /** Adanın güneydoğusundaki koy; deniz yarenleri burada kıyıya en çok yaklaşır. */
@@ -20,6 +23,8 @@ export const KOY = { x: 150, z: -168, r: 78 };
 export const YAYLA = { x: -30, z: 215, r: 95 };
 /** Su yüzeyinin yüksekliği. */
 export const SU_SEVIYESI = 0;
+/** Açık denizin dibi. */
+export const DENIZ_TABANI = SU_SEVIYESI - 7;
 /** Başlangıç meydanının ortası; Usta Ocağı burada durur. */
 export const BASLANGIC = { x: 0, z: 0 };
 /** Usta Ocağı'nın kapısının önündeki, yolların ayrıldığı nokta. */
@@ -134,6 +139,8 @@ function duzlukYuksekligi(sira: number): number {
 
 /** Arazinin ızgaraya dökülmeden önceki, kesintisiz yükseklik fonksiyonu. */
 export function hamYukseklik(x: number, z: number): number {
+  // Açık denizde ana adanın tepeleri hesaplanmaz; yalnızca uzak adalar vardır.
+  if (Math.hypot(x, z) > ACIK_DENIZ) return adaYuksekligi(x, z, DENIZ_TABANI);
   let y = dogalYukseklik(x, z);
 
   // Başlangıç çevresi düz bir meydandır.
@@ -179,7 +186,7 @@ export function hamYukseklik(x: number, z: number): number {
   // Ada kıyıda ağır ağır denize iner; açıkta deniz derinleşir.
   const kiyi = kiyiUzakligi(x, z);
   const deniz = yumusakAdim(kiyi - 55, kiyi + 30, merkezden);
-  y = y * (1 - deniz) + (SU_SEVIYESI - 7) * deniz;
+  y = y * (1 - deniz) + DENIZ_TABANI * deniz;
 
   return y;
 }

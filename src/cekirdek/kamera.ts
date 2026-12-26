@@ -13,6 +13,48 @@ const GORUS_ACISI = 0.95;
 /** Bir ana vurgu yapılırken görüş açısı bu kadar daralır; kamera o ana yaklaşmış gibi olur. */
 const VURGU_DARALMASI = 0.2;
 
+/** Binekte giderken tekerlekle gidilebilecek en uzak mesafe (metre). */
+const BINEK_EN_UZAK = 24;
+/** En hızlı giderken görüş açısının ne kadar genişlediği (radyan). */
+const HIZ_ACILMASI = 0.22;
+
+/** Dövüşte bakış noktasının, eğitmenden dövüşün ortasına ne kadar kaydığı. */
+const DOVUS_KAYMASI = 0.86;
+/** Oyuncu fareyi bıraktıktan bu kadar sonra kamera dövüşe yandan bakmaya kendiliğinden döner (saniye). */
+const FARE_MOLASI = 2;
+/** Bakış yönü ile dövüş çizgisi arasındaki açı bunun altına inince kamera yana döner (radyan). */
+const YAN_BAKIS_ESIGI = 0.8;
+
+/** Süren dövüşün kamerada kaplayacağı yer. */
+export interface DovusKadraji {
+  /** İki yarenin ortası. */
+  x: number;
+  y: number;
+  z: number;
+  /** İki yareni de ekrana sığdıran çap (metre). */
+  cap: number;
+  /** Yarenleri birleştiren çizginin yatay yönü (radyan). */
+  eksen: number;
+  /** Eğitmen duruyorsa kamera kendiliğinden dönebilir; yürürken yön tuşları şaşmasın. */
+  donebilir: boolean;
+}
+
+/** Oyuncunun kamerasının yerine geçen kısa bir sinema çekimi. */
+export interface Cekim {
+  /** Bakılan nokta; her karede yeniden sorulur. */
+  odak: () => { x: number; y: number; z: number };
+  /** Kameranın, odağa göre durduğu yatay yön (radyan) ve saniyede ne kadar döndüğü. */
+  aci: number;
+  donus: number;
+  /** Kameranın odağa göre yükselme açısı (radyan). */
+  egim: number;
+  uzaklik: number;
+  /** Saniyede ne kadar yaklaştığı (metre). */
+  yaklasma: number;
+  /** Çekimin gerçek süresi (saniye). */
+  sure: number;
+}
+
 /**
  * Hedefi arkasından izleyen üçüncü şahıs kamerası. Fareyle çevrilir,
  * tekerlekle yaklaşır; araziye gömülmemek için gerektiğinde öne gelir.
@@ -41,23 +83,50 @@ export class TakipKamerasi {
   /** Vurgulanan an: kamera bir süre o noktaya doğru kayar ve yaklaşır. */
   private readonly vurgu = { x: 0, y: 0, z: 0, kalan: 0, agirlik: 0, kayma: 0.55, daralma: VURGU_DARALMASI };
 
+  /** Süren sinema çekimi, geçen süresi ve oyuncu kamerasının yerini ne kadar aldığı (0–1). */
+  private cekim: Cekim | null = null;
+  private cekimSuresi = 0;
+  private cekimAgirligi = 0;
+  private readonly cekimOdagi = new Vector3();
+  private readonly cekimKonumu = new Vector3();
+  private readonly bakis = new Vector3();
+
+  /** Süren dövüşün kadrajı; dövüş yokken null. */
+  dovusKadraji: DovusKadraji | null = null;
+  private readonly sonKadraj = { x: 0, y: 0, z: 0, cap: 0 };
+  private kadrajAgirligi = 0;
+  private fareMolasi = 0;
+
+  /** Binekte bakış noktasının yüksekliği; yaya iken null. */
+  private binekYuksekligi: number | null = null;
+  private odakYuksekligi = ODAK_YUKSEKLIGI;
+  private yayaMesafesi = OYUN_MESAFESI;
+  /** Bineğin hızının azamiye oranı (0–1); görüş açısını genişletir. */
+  hizOrani = 0;
+
   constructor(sahne: Scene) {
     this.kamera = new FreeCamera("kamera", new Vector3(0, 6, -10), sahne);
     this.kamera.minZ = 0.15;
-    this.kamera.maxZ = 900;
+    this.kamera.maxZ = 1400;
     this.kamera.fov = GORUS_ACISI;
     sahne.activeCamera = this.kamera;
   }
 
   /** Fare hareketiyle kamerayı çevirir (piksel cinsinden). */
   dondur(fareX: number, fareY: number): void {
+    if (fareX !== 0 || fareY !== 0) this.fareMolasi = FARE_MOLASI;
     this.sapma += fareX * 0.0026;
     this.egim = kistir(this.egim + fareY * 0.0022, -0.2, 1.25);
   }
 
   /** Tekerlek adımıyla yaklaşır ya da uzaklaşır. */
   yaklastir(tekerAdimi: number): void {
-    this.istenenMesafe = kistir(this.istenenMesafe + tekerAdimi * 0.8, EN_YAKIN, EN_UZAK);
+    const binekte = this.binekYuksekligi !== null;
+    this.istenenMesafe = kistir(
+      this.istenenMesafe + tekerAdimi * (binekte ? 1.4 : 0.8),
+      EN_YAKIN,
+      binekte ? BINEK_EN_UZAK : EN_UZAK,
+    );
   }
 
   /** Kameranın hedefe olması istenen uzaklığı (metre). */
@@ -68,6 +137,38 @@ export class TakipKamerasi {
   /** Kameranın hedefe uzaklığını doğrudan belirler (metre). */
   mesafeAyarla(mesafe: number): void {
     this.istenenMesafe = kistir(mesafe, EN_YAKIN, EN_UZAK);
+  }
+
+  /** Bineğe göre çerçeveler: iri binek ekrana sığsın diye kamera açılır ve yükselir; null eski haline döndürür. */
+  binekAyarla(ayar: { yukseklik: number; uzaklik: number } | null): void {
+    if (ayar) {
+      if (this.binekYuksekligi === null) this.yayaMesafesi = this.istenenMesafe;
+      this.binekYuksekligi = ayar.yukseklik;
+      this.istenenMesafe = Math.min(BINEK_EN_UZAK, ayar.uzaklik);
+    } else if (this.binekYuksekligi !== null) {
+      this.binekYuksekligi = null;
+      this.hizOrani = 0;
+      this.istenenMesafe = this.yayaMesafesi;
+    }
+  }
+
+  /** Kısa bir sinema çekimi başlatır; bitince kamera yumuşakça oyuncuya döner. */
+  cek(cekim: Cekim): void {
+    const odak = cekim.odak();
+    // Süren çekimden yenisine geçerken bakış noktası sıçramasın.
+    if (!this.cekim || this.cekimAgirligi < 0.05) this.cekimOdagi.set(odak.x, odak.y, odak.z);
+    this.cekim = cekim;
+    this.cekimSuresi = 0;
+  }
+
+  /** Sinema çekimi sürüyor mu. */
+  get cekimde(): boolean {
+    return this.cekim !== null;
+  }
+
+  /** Çekimi bitirir; dövüş yarıda kesilince çağrılır. */
+  cekimiKes(): void {
+    this.cekim = null;
   }
 
   /**
@@ -116,10 +217,22 @@ export class TakipKamerasi {
     const kayma = vurgu.agirlik * vurgu.kayma;
     this.suankiYanKayma += (this.yanKayma - this.suankiYanKayma) * yumusatma(9, dt);
     const yan = this.suankiYanKayma;
+    this.odakYuksekligi += ((this.binekYuksekligi ?? ODAK_YUKSEKLIGI) - this.odakYuksekligi) * yumusatma(4, dt);
+    this.kadrajiGuncelle(dt);
+    // Dövüş sürerken bakış noktası eğitmenden dövüşenlerin ortasına taşınır.
+    const kadraj = this.kadrajAgirligi * DOVUS_KAYMASI;
+    hedefX += (this.sonKadraj.x - hedefX) * kadraj;
+    hedefZ += (this.sonKadraj.z - hedefZ) * kadraj;
+    const ayakta = hedefY + this.odakYuksekligi;
+    const odakY = ayakta + (this.sonKadraj.y - ayakta) * kadraj;
     const bakisX = hedefX + (vurgu.x - hedefX) * kayma + Math.cos(this.sapma) * yan;
-    const bakisY = hedefY + ODAK_YUKSEKLIGI + (vurgu.y - hedefY - ODAK_YUKSEKLIGI) * kayma + yan * 0.25;
+    const bakisY = odakY + (vurgu.y - odakY) * kayma + yan * 0.25;
     const bakisZ = hedefZ + (vurgu.z - hedefZ) * kayma - Math.sin(this.sapma) * yan;
-    this.kamera.fov += (GORUS_ACISI - vurgu.daralma * vurgu.agirlik - this.kamera.fov) * yumusatma(10, dt);
+    this.kamera.fov += (GORUS_ACISI +
+        HIZ_ACILMASI * this.hizOrani * this.hizOrani -
+        vurgu.daralma * vurgu.agirlik * (1 - this.cekimAgirligi) -
+        this.kamera.fov) *
+      yumusatma(this.hizOrani > 0 ? 3 : 10, dt);
 
     this.odak.x += (bakisX - this.odak.x) * takip;
     this.odak.y += (bakisY - this.odak.y) * takip;
@@ -132,13 +245,14 @@ export class TakipKamerasi {
     const yonZ = -Math.cos(this.sapma) * yatay;
 
     // Odaktan dışarı doğru yürüyerek araziye girilen ilk noktayı bul.
-    let izinli = this.istenenMesafe;
+    const istenen = this.istenenMesafe + this.kadrajMesafesi();
+    let izinli = istenen;
     const adimSayisi = 16;
     for (let i = 1; i <= adimSayisi; i++) {
-      const d = (this.istenenMesafe * i) / adimSayisi;
+      const d = (istenen * i) / adimSayisi;
       const zemin = this.zemin(arazi, this.odak.x + yonX * d, this.odak.z + yonZ * d) + 0.4;
       if (this.odak.y + yonY * d < zemin) {
-        izinli = Math.max(1.2, (this.istenenMesafe * (i - 1)) / adimSayisi);
+        izinli = Math.max(1.2, (istenen * (i - 1)) / adimSayisi);
         break;
       }
     }
@@ -149,6 +263,8 @@ export class TakipKamerasi {
     konum.x = this.odak.x + yonX * this.mesafe;
     konum.y = this.odak.y + yonY * this.mesafe;
     konum.z = this.odak.z + yonZ * this.mesafe;
+    this.bakis.copyFrom(this.odak);
+    this.cekimiKat(dt, arazi, konum);
     if (this.sarsinti > 0.002) {
       // Birbirine uymayan üç dalga, düzensiz bir titreme verir.
       this.sarsintiZamani += dt;
@@ -161,7 +277,71 @@ export class TakipKamerasi {
       this.sarsinti = 0;
     }
     konum.y = Math.max(konum.y, this.zemin(arazi, konum.x, konum.z) + 0.3);
-    this.kamera.setTarget(this.odak);
+    this.kamera.setTarget(this.bakis);
+  }
+
+  /** Dövüş kadrajını yumuşakça açıp kapatır; gerekirse kamerayı dövüşe yandan bakacak kadar döndürür. */
+  private kadrajiGuncelle(dt: number): void {
+    const kadraj = this.dovusKadraji;
+    this.fareMolasi = Math.max(0, this.fareMolasi - dt);
+    this.kadrajAgirligi += ((kadraj ? 1 : 0) - this.kadrajAgirligi) * yumusatma(kadraj ? 3.2 : 2.4, dt);
+    if (!kadraj) return;
+    const son = this.sonKadraj;
+    // Dövüş yeni başladıysa eski dövüşün yerinden kayarak gelinmesin.
+    const takip = this.kadrajAgirligi < 0.12 ? 1 : yumusatma(5, dt);
+    son.x += (kadraj.x - son.x) * takip;
+    son.y += (kadraj.y - son.y) * takip;
+    son.z += (kadraj.z - son.z) * takip;
+    son.cap += (kadraj.cap - son.cap) * (this.kadrajAgirligi < 0.12 ? 1 : yumusatma(3, dt));
+    if (!kadraj.donebilir || this.fareMolasi > 0) return;
+    // Bakış yönü dövüş çizgisine paralelse öndeki yaren arkadakini örter; en yakın yana dönülür.
+    let fark = (this.sapma - kadraj.eksen) % Math.PI;
+    if (fark > Math.PI / 2) fark -= Math.PI;
+    if (fark < -Math.PI / 2) fark += Math.PI;
+    const acik = YAN_BAKIS_ESIGI - Math.abs(fark);
+    if (acik > 0) this.sapma += (fark >= 0 ? 1 : -1) * acik * yumusatma(1.6, dt);
+  }
+
+  /** Dövüşenlerin ekrana sığması için kameranın ne kadar geri çekileceği (metre; eksi ise yaklaşır). */
+  private kadrajMesafesi(): number {
+    if (this.kadrajAgirligi < 0.01) return 0;
+    const gereken = 1.3 + this.sonKadraj.cap * 1.14;
+    // Tekerlekle verilen yakınlık dövüşte de sayılır, ama yarı etkiyle.
+    const tercih = (this.istenenMesafe - OYUN_MESAFESI) * 0.5;
+    return (Math.max(EN_YAKIN, gereken + tercih) - this.istenenMesafe) * this.kadrajAgirligi;
+  }
+
+  /** Süren sinema çekimini oyuncu kamerasının üstüne ağırlığınca bindirir. */
+  private cekimiKat(dt: number, arazi: Arazi, konum: Vector3): void {
+    const cekim = this.cekim;
+    if (cekim) {
+      this.cekimSuresi += dt;
+      const t = this.cekimSuresi;
+      const odak = cekim.odak();
+      const takip = yumusatma(9, dt);
+      this.cekimOdagi.x += (odak.x - this.cekimOdagi.x) * takip;
+      this.cekimOdagi.y += (odak.y - this.cekimOdagi.y) * takip;
+      this.cekimOdagi.z += (odak.z - this.cekimOdagi.z) * takip;
+      const aci = cekim.aci + cekim.donus * t;
+      const uzaklik = Math.max(1.4, cekim.uzaklik - cekim.yaklasma * t);
+      const yatay = Math.cos(cekim.egim) * uzaklik;
+      const x = this.cekimOdagi.x + Math.sin(aci) * yatay;
+      const z = this.cekimOdagi.z + Math.cos(aci) * yatay;
+      const y = Math.max(this.cekimOdagi.y + Math.sin(cekim.egim) * uzaklik, this.zemin(arazi, x, z) + 0.45);
+      // Yeni açıya kayarak geçilir; ilk çekimde ağırlık zaten sıfırdan başlar.
+      const gecis = this.cekimAgirligi < 0.05 ? 1 : yumusatma(8, dt);
+      this.cekimKonumu.x += (x - this.cekimKonumu.x) * gecis;
+      this.cekimKonumu.y += (y - this.cekimKonumu.y) * gecis;
+      this.cekimKonumu.z += (z - this.cekimKonumu.z) * gecis;
+      if (t >= cekim.sure) this.cekim = null;
+    }
+    this.cekimAgirligi += ((this.cekim ? 1 : 0) - this.cekimAgirligi) * yumusatma(this.cekim ? 9 : 5, dt);
+    if (this.cekimAgirligi < 0.004) {
+      this.cekimAgirligi = 0;
+      return;
+    }
+    Vector3.LerpToRef(konum, this.cekimKonumu, this.cekimAgirligi, konum);
+    Vector3.LerpToRef(this.odak, this.cekimOdagi, this.cekimAgirligi, this.bakis);
   }
 
   private zemin(arazi: Arazi, x: number, z: number): number {

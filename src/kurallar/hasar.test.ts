@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEMEL_VURUS_GUCU, dovusHizi, hasarHesapla, vurusAraligi } from "./hasar";
+import { TEMEL_VURUS_GUCU, dovusHizi, hasarHesapla, siyrilmaOlasiligi, vurusAraligi } from "./hasar";
 
 describe("hasar", () => {
   it("Saldırı arttıkça artar, Savunma arttıkça azalır", () => {
@@ -29,5 +29,11 @@ describe("hasar", () => {
     expect(vurusAraligi(1000)).toBe(0.8);
     expect(vurusAraligi(0)).toBe(1.6);
     expect(dovusHizi(13)).toBeGreaterThan(dovusHizi(5));
+  });
+
+  it("hızlı yaren daha sık sıyrılır ama hiçbiri her vuruştan kaçamaz", () => {
+    expect(siyrilmaOlasiligi(20, 5)).toBeGreaterThan(siyrilmaOlasiligi(5, 20));
+    expect(siyrilmaOlasiligi(100, 1)).toBeLessThanOrEqual(0.2);
+    expect(siyrilmaOlasiligi(1, 100)).toBeGreaterThan(0);
   });
 });

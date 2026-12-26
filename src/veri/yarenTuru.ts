@@ -53,6 +53,8 @@ export interface YarenGorunumu {
   /** Kanat çırpma açısı (radyan) ve hızı (radyan/saniye); yalnızca kanat eklemi olan türlerde. */
   kanatGenligi?: number;
   kanatSikligi?: number;
+  /** Eğitmenin sırtta oturduğu yer, gövde eklemine göre; verilmezse parçalardan hesaplanır. */
+  binis?: Uclu;
   /** Çarpışma yarıçapı (metre). */
   yaricap: number;
   /** Yerden tepesine yüksekliği (metre). */
@@ -89,7 +91,15 @@ export type YarenKimligi =
   // Alfa yarenler: küçük görünür, dövüşte dönüşür
   | "bidik"
   | "kabarcik"
-  | "kivilca";
+  | "kivilca"
+  // Uzak adaların ve açık denizin yarenleri
+  | "lavhan"
+  | "kozanka"
+  | "kirmamut"
+  | "dalgeyik"
+  | "gokbal"
+  | "kilicay"
+  | "pirtik";
 
 /**
  * Yarenin huyu; yabandayken oyuncuya nasıl davrandığını ve ne kadar kolay
@@ -113,8 +123,12 @@ export interface TemelOzellikler {
 
 /** Gücün görünen etkisi: hedefe giden cismin biçimi ve renkleri. */
 export interface GucEfekti {
-  /** cark: yerde yuvarlanan çark; top: uçan küre; diken: sivri mermiler; hilal: yatay bıçak. */
-  bicim: "cark" | "top" | "diken" | "hilal";
+  /**
+   * cark: yerde yuvarlanan çark; top: uçan küre; diken: sivri mermiler; hilal: yatay bıçak.
+   * Ağır güçlerin biçimleri: isin: ağızdan püsküren soluk; yarik: yerden art arda fışkıran
+   * dikitler; yildirim: gökten inen şimşek; dalga: rakibin üstüne devrilen su duvarı.
+   */
+  bicim: "cark" | "top" | "diken" | "hilal" | "isin" | "yarik" | "yildirim" | "dalga";
   renk: Uclu;
   /** Arkasında bıraktığı parçacıkların rengi. */
   iz: Uclu;

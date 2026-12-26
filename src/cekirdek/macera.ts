@@ -1,6 +1,7 @@
 import { Matrix, MeshBuilder, Vector3, type Mesh, type Scene } from "@babylonjs/core";
 import type { Arayuz, KoleksiyonSatiri, TaramaBilgisi } from "../arayuz/arayuz";
 import { BASLANGIC } from "../dunya/arazi";
+import { ADALAR, adaBul } from "../dunya/adalar";
 import type { Dunya } from "../dunya/dunya";
 import { obadaMi } from "../dunya/yapiDuzeni";
 import { arenaOdulu, girisDurumu, meydanDurumu } from "../kurallar/arena";
@@ -20,17 +21,21 @@ import { seviyeFarkiYazisi } from "../kurallar/yabanilSeviye";
 import { Koleksiyon, SAHA_SINIRI } from "../kurallar/koleksiyon";
 import { kristaliKirarMi, yakalamaOlasiligi } from "../kurallar/yakalama";
 import { Dovus, type HasarOlayi } from "../savas/dovus";
-import { halka, kivilcim, patlama } from "../savas/efektler";
+import { halka, kivilcim, patlama, toz } from "../savas/efektler";
 import { KristalAtisi } from "../savas/kristalAtisi";
 import type { Egitmen } from "../varliklar/egitmen";
 import { Halk, type ArenaSahnesi, type ObaSakini } from "../varliklar/halk";
 import { YabanHayat } from "../varliklar/yabanHayat";
 import { Yaren } from "../varliklar/yaren";
 import { ELEMENTLER } from "../veri/elementler";
-import { gucAdi, kademeSirasi, yarenAdi } from "../veri/evrimler";
+import { INIS_IRTIFASI, binilebilirMi } from "../kurallar/binek";
+import { gucAdi, kademe, kademeSirasi, yarenAdi } from "../veri/evrimler";
 import { bilinenGucSayisi, gelistirmeBedeli, turunGucleri } from "../veri/gucler";
 import { YAREN_TURLERI, type Mizac } from "../veri/yarenler";
 import { ARENA_YARICAPI, odulYazisi } from "../veri/yerler";
+import { Binicilik } from "./binicilik";
+import { Danisman } from "./danisman";
+import { DovusKamerasi } from "./dovusKamerasi";
 import type { Girdi } from "./girdi";
 import type { TakipKamerasi } from "./kamera";
 import { isiyanRenk } from "./malzeme";
@@ -92,6 +97,11 @@ const DEV_OZU = 3;
 /** Birden fazla yarenle kazanılan dövüşte her birinin aldığı deneyim payı. */
 const ORTAK_DENEYIM_PAYI = 0.75;
 
+/** Binekteyken bu kadar yukarıdaki ya da aşağıdaki yaren hedef alınabilir (metre). */
+const BINEK_HEDEF_YUKSEKLIGI = 14;
+/** Yere bu hızdan sert düşen yaren toz kaldırır (metre/saniye). */
+const SERT_INIS = 2;
+
 const SAYI_TUSLARI = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
 
 function sureYaz(saniye: number): string {
@@ -114,10 +124,21 @@ export class Macera {
   readonly destekler: Yaren[] = [];
   /** Dövüşte dönüşmüş duran yabanıl alfa; dövüş bitince küçük haline döner. */
   private donusenYabanil: Yaren | null = null;
+  /** Ayak basılan açık deniz adaları. */
+  private readonly gorulenAdalar = new Set<string>();
   /** Süren dövüş. */
   dovus: Dovus | null = null;
   /** Hedef alınan yabanıl yaren. */
   hedef: Yaren | null = null;
+
+  /** Yarenin sırtında yolculuk. */
+  readonly binicilik: Binicilik;
+  /** Yaklaşılan yareni anlatan ve karşılaştıran danışman. */
+  private readonly danisman: Danisman;
+  /** Dövüşün kamera açılarını ve ağır çekimlerini seçen yönetmen. */
+  private readonly yonetmen: DovusKamerasi;
+  /** Son dövüşülen yaren; bayılıp yere düşerken de izlenir. */
+  private sonRakip: Yaren | null = null;
 
   private atis: KristalAtisi | null = null;
   private atisIslendi = false;
@@ -143,6 +164,9 @@ export class Macera {
   ) {
     this.yaban = new YabanHayat(sahne, dunya);
     this.halk = new Halk(sahne, dunya);
+    this.binicilik = new Binicilik(sahne, dunya, arayuz, girdi, egitmen, kamera);
+    this.danisman = new Danisman(arayuz);
+    this.yonetmen = new DovusKamerasi(kamera, dunya);
 
     // Hedefin başının üstünde duran, aşağı bakan işaret.
     this.isaret = MeshBuilder.CreateCylinder(
@@ -165,13 +189,15 @@ export class Macera {
    * Macerayı bir kare ilerletir. Yarenlerin niyetlerini belirlediği için
    * eğitmenden sonra çağrılmalıdır.
    * @param oynaniyor Açılış ekranı kapandı mı.
+   * @param gercekDt Karenin, ağır çekimden etkilenmeyen süresi.
    */
-  guncelle(dt: number, oynaniyor: boolean): void {
+  guncelle(dt: number, oynaniyor: boolean, gercekDt: number): void {
     this.zaman += dt;
     this.saldiriMolasi = Math.max(0, this.saldiriMolasi - dt);
     const pencereAcikti = this.arayuz.pencereAcik;
     const kosuyor = this.girdi.kosuyorMu() && this.egitmen.hiz > 3.5;
-    this.yaban.dusun(dt, this.egitmen, kosuyor);
+    this.yaban.dusun(dt, this.egitmen, kosuyor, this.binicilik.yuksekte);
+    this.yonetmen.guncelle(gercekDt);
 
     if (oynaniyor) {
       if (pencereAcikti) {
@@ -182,6 +208,7 @@ export class Macera {
         this.tuslar();
         this.taramaGuncelle();
         this.kisilerleKonus();
+        this.adaKesfi();
         this.saldirganiKarsila();
       }
       // Pencere açıkken dövüş ve atış bekler.
@@ -203,14 +230,18 @@ export class Macera {
     this.yaban.ilerlet(dt, this.egitmen);
     this.halk.guncelle(dt, this.zaman, this.egitmen, this.dovus?.rakip ?? null);
     this.yoldas?.guncelle(dt, this.egitmen);
+    this.binicilik.otur(dt);
+    this.kadrajiAyarla();
     // Destekler tek sıra halinde yürür: her biri bir öndekini izler.
     let oncu: { x: number; z: number } = this.yoldas ?? this.egitmen;
     for (const destek of this.destekler) {
       destek.guncelle(dt, oncu);
       oncu = destek;
     }
+    this.inisleriGoster();
     this.gecisleriGuncelle(dt);
     this.isaretGuncelle();
+    this.danismaniGuncelle(gercekDt, oynaniyor);
     this.arayuzGuncelle(oynaniyor);
   }
 
@@ -222,6 +253,17 @@ export class Macera {
     const girdi = this.girdi;
     if (this.koleksiyon.sayi === 0) return;
 
+    if (girdi.basildiMi("KeyR")) this.binmeTusu();
+    if (girdi.basildiMi("KeyY")) this.danisman.tekrarla();
+    if (girdi.basildiMi("KeyM")) this.danisman.sesiDegistir();
+    if (girdi.basildiMi("KeyV")) {
+      this.yonetmen.ayar = this.yonetmen.ayar === "tam" ? "kisa" : "tam";
+      this.arayuz.bildir(
+        this.yonetmen.ayar === "tam"
+          ? "Dövüş sahneleri: tam (büyük güçlerde kamera yakına girer)"
+          : "Dövüş sahneleri: kısa (kamera sende kalır)",
+      );
+    }
     if (girdi.basildiMi("KeyF")) {
       if (this.dovus) this.geriCagir("geri çağırdın");
       else if (this.meydan) this.meydandanCik(`${this.meydan.sahne.arena.ad}: meydan okumadan çekildin`);
@@ -257,6 +299,96 @@ export class Macera {
       this.taramaAc(acik);
       ses.tik();
       if (acik) this.arayuz.bildir("Tablet açık: imleci bir yarenin üstüne getir");
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Binek ve danışman
+  // -------------------------------------------------------------------------
+
+  /** Yarene biner ya da ondan iner. */
+  private binmeTusu(): void {
+    if (this.binicilik.binek) {
+      this.binicilik.inmeyiIste();
+      return;
+    }
+    if (this.dovus || this.atis || this.meydan) {
+      this.arayuz.bildir("Dövüşürken yarenine binemezsin");
+      return;
+    }
+    const yoldas = this.yoldas;
+    if (!yoldas || this.buyuyenler.includes(yoldas)) {
+      this.arayuz.bildir("Binmek için yoldaşın yanında olmalı");
+      return;
+    }
+    if (!yoldas.binilebilir) {
+      const baska = this.koleksiyon.yarenler.find(
+        (birey) => dovusebilirMi(birey) && binilebilirMi(YAREN_TURLERI[birey.tur], kademe(birey.tur, birey.seviye).boy),
+      );
+      this.arayuz.bildir(
+        baska
+          ? `${yoldas.ad} seni taşıyacak kadar iri değil. ${yarenAdi(baska)} taşır: C ile yoldaş yap`
+          : `${yoldas.ad} seni taşıyacak kadar iri değil; dev ya da iri bir uçan yaren yakala`,
+      );
+      return;
+    }
+    // Yolda yoldaş eğitmeni taşır; destekler kristallerine döner.
+    if (this.koleksiyon.destekler.length > 0) {
+      this.koleksiyon.destekleriGeriAl();
+      this.destekleriEsle();
+    }
+    if (yoldas.tur.alfa) this.donustur(yoldas, true);
+    if (this.binicilik.bin(yoldas)) {
+      this.danisman.sus();
+      this.arayuz.bildir(
+        yoldas.tur.yasam === "hava" ? `${yoldas.ad} sırtında! Boşluk ile yüksel, X ile alçal` : `${yoldas.ad} sırtında! Shift ile hızlan`,
+      );
+    }
+  }
+
+  /** Yakındaki yabanıl yareni danışmana inceletir; dövüşte, binekte ve tablet açıkken danışman susar. */
+  private danismaniGuncelle(dt: number, oynaniyor: boolean): void {
+    const hedef = this.hedef;
+    const yoldas = this.koleksiyon.yoldas;
+    const uygun =
+      oynaniyor &&
+      hedef !== null &&
+      yoldas !== null &&
+      !this.dovus &&
+      !this.atis &&
+      !this.meydan &&
+      !this.binicilik.binek &&
+      !this.arayuz.pencereAcik &&
+      !this.arayuz.taramaAcik;
+    if (!uygun || !hedef || !yoldas) {
+      this.danisman.guncelle(dt, null, Infinity, [], []);
+      return;
+    }
+    const uzaklik = Math.hypot(hedef.x - this.egitmen.x, hedef.z - this.egitmen.z) - hedef.yaricap;
+    this.danisman.guncelle(dt, hedef, uzaklik, [yoldas, ...this.koleksiyon.destekler], this.koleksiyon.yarenler);
+  }
+
+  /** Açık denizdeki bir adaya ilk varışta adını ve havasını söyler. */
+  private adaKesfi(): void {
+    const ada = adaBul(this.egitmen.x, this.egitmen.z);
+    if (!ada || this.gorulenAdalar.has(ada.kimlik)) return;
+    if (Math.hypot(this.egitmen.x - ada.x, this.egitmen.z - ada.z) > ada.r) return;
+    this.gorulenAdalar.add(ada.kimlik);
+    ses.odul();
+    this.arayuz.bildir(`${ada.ad}: ${ada.tanitim}`);
+  }
+
+  /** Darbeyle havalanıp düşen yarenler yere çarpınca toz kaldırır; iri olan kamerayı da sarsar. */
+  private inisleriGoster(): void {
+    const izlenenler = new Set([this.yoldas, ...this.destekler, this.sonRakip, ...this.gidenler.map((giden) => giden.yaren)]);
+    for (const yaren of izlenenler) {
+      if (!yaren || yaren.inisHizi < SERT_INIS) continue;
+      const zemin = yaren.model.kok.position.y;
+      const siddet = Math.min(2.4, (yaren.inisHizi / 4) * Math.sqrt(yaren.boy));
+      toz(this.sahne, yaren.x, zemin, yaren.z, Math.round(10 + siddet * 10), siddet);
+      halka(this.sahne, yaren.x, zemin + 0.1, yaren.z, [0.86, 0.78, 0.62], yaren.yaricap + 0.4 + siddet * 0.5, 0.35);
+      ses.konumda(yaren.x, yaren.z, () => ses.yereDusus(yaren.boy));
+      if (yaren.boy > 1.6) this.kamera.sars(0.05 * siddet);
     }
   }
 
@@ -352,7 +484,7 @@ export class Macera {
   private alfalariEsle(): void {
     const dovus = this.dovus && !this.dovus.bitti ? this.dovus : null;
     for (const yaren of [this.yoldas, ...this.destekler]) {
-      if (yaren?.tur.alfa) this.donustur(yaren, dovus !== null && dovus.ayaktakiler.includes(yaren));
+      if (yaren?.tur.alfa) this.donustur(yaren, yaren === this.binicilik.binek || (dovus !== null && dovus.ayaktakiler.includes(yaren)));
     }
     const rakip = dovus?.rakip ?? null;
     const onceki = this.donusenYabanil;
@@ -433,6 +565,8 @@ export class Macera {
       // İri yarenin kenarına olan uzaklık sayılır; yoksa dibindeki dev hedef alınamazdı.
       const uzaklik = Math.max(0, Math.hypot(dx, dz) - yaren.yaricap);
       if (uzaklik > HEDEF_MENZILI) continue;
+      const binek = this.binicilik.binek;
+      if (binek && Math.abs(yaren.govdeOrtasi.y - binek.govdeOrtasi.y) > BINEK_HEDEF_YUKSEKLIGI) continue;
       let aci = Math.abs(Math.atan2(dx, dz) - bakis) % (Math.PI * 2);
       if (aci > Math.PI) aci = Math.PI * 2 - aci;
       if (aci > HEDEF_ACISI && !(uzaklik < YAKIN_HEDEF && aci < 1.7)) continue;
@@ -483,6 +617,14 @@ export class Macera {
     if (this.dovus || this.atis) return;
     const yoldas = this.yoldasHazirMi();
     if (!yoldas) return;
+    if (this.binicilik.binek) {
+      if (this.binicilik.binek.irtifaYuksekligi > INIS_IRTIFASI) {
+        this.arayuz.bildir("Dövüşmek için önce alçalıp in (R)");
+        return;
+      }
+      if (!this.binicilik.in()) return;
+    }
+    this.danisman.sus();
     // Geride kalmış yoldaş önce eğitmenin yanına gelir; yoksa dövüş "çok uzaklaştın" diye hemen kesilir.
     if (Math.hypot(yoldas.x - this.egitmen.x, yoldas.z - this.egitmen.z) > YOLDAS_YAKINLIGI) {
       const yer = this.dunya.engeller.cozumle(this.egitmen.x + 1, this.egitmen.z + 0.6, yoldas.yaricap);
@@ -493,6 +635,10 @@ export class Macera {
     const girenler = this.dovuseGirenler();
     this.dovus = new Dovus(this.sahne, this.dunya, girenler, rakip);
     this.hedef = rakip;
+    this.sonRakip = rakip;
+    // İki yaren dövüşe kükreyerek girer; önce rakip, ardından bizimki.
+    rakip.model.hamleYap("kukre", rakip.boy);
+    ses.konumda(rakip.x, rakip.z, () => ses.kukreme(rakip.boy, "meydan"));
     const yanindakiler = girenler.length > 1 ? ` ve ${girenler.length - 1} desteği` : "";
     this.arayuz.bildir(mesaj ?? `${yoldas.ad}${yanindakiler}, ${rakip.ad} ile dövüşüyor!`);
   }
@@ -527,6 +673,8 @@ export class Macera {
   private saldirganiKarsila(): void {
     const saldirgan = this.yaban.saldirganAl();
     if (!saldirgan || this.dovus || this.atis || this.meydan || this.saldiriMolasi > 0) return;
+    // Koca bir bineğin üstündeyken yırtıcılar yaklaşmaya çekinir.
+    if (this.binicilik.binek) return;
     if (!this.yoldas || !dovusebilirMi(this.yoldas.birey)) return;
     this.dovusBaslat(saldirgan, `${saldirgan.ad} saldırıyor!`);
   }
@@ -536,17 +684,18 @@ export class Macera {
     if (!dovus) return;
     dovus.duraklatildi = this.atis !== null;
     dovus.guncelle(dt);
-    // Dövüş sürerken kamera iki yarenin ortasına doğru hafifçe kayar ve yaklaşır.
-    if (!this.kamera.vurguSuruyor) {
-      const a = dovus.bizim.govdeOrtasi;
-      const b = dovus.rakip.govdeOrtasi;
-      // Devle dövüşürken kamera yaklaşmaz; yoksa dev ekrana sığmaz.
-      const iri = dovus.rakip.yaricap > 0.9;
-      this.kamera.vurgula((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, 0.25, iri ? 0.3 : 0.42, iri ? 0 : 0.1);
+    for (const an of dovus.anlar.splice(0)) {
+      if (an.tur === "siyrilma") {
+        const orta = an.yaren.govdeOrtasi;
+        const nokta = this.ekranaCevir(orta.x, orta.y + an.yaren.boy * 0.5, orta.z);
+        if (nokta) this.arayuz.sayiGoster(nokta.x, nokta.y, "sıyrıldı!", "zayif");
+      } else if (this.yonetmen.an(an) && an.tur === "toplama") {
+        this.arayuz.sinema(3.2);
+      }
     }
     for (const olay of dovus.olaylar.splice(0)) {
       this.hasarGoster(olay);
-      this.darbeyiHissettir(olay);
+      this.darbeyiHissettir(olay, olay.bize ? dovus.rakip : dovus.bizim);
       if (olay.bayiltti && olay.bize) this.bizimkiBayildi(olay.hedef, dovus);
     }
     if (dovus.bitti) {
@@ -554,6 +703,33 @@ export class Macera {
     } else if (Math.hypot(dovus.bizim.x - this.egitmen.x, dovus.bizim.z - this.egitmen.z) > AYRILMA_MESAFESI) {
       this.geriCagir("çok uzaklaştın");
     }
+  }
+
+  /** Dövüşenleri kameraya bildirir; dövüş bitince sahne bir süre daha düşende kalır, sonra kamera oyuncuya döner. */
+  private kadrajiAyarla(): void {
+    const dovus = this.dovus;
+    if (!dovus) {
+      this.yaban.dovusAlani = null;
+      if (!this.kamera.cekimde) this.kamera.dovusKadraji = null;
+      return;
+    }
+    const { bizim, rakip } = dovus;
+    const a = bizim.govdeOrtasi;
+    const b = rakip.govdeOrtasi;
+    const ara = Math.hypot(b.x - a.x, b.z - a.z);
+    const iri = Math.max(bizim.boy, rakip.boy, bizim.yaricap * 2, rakip.yaricap * 2);
+    // İri olan ekranda daha çok yer tutar; orta nokta ona doğru kayar.
+    const pay = rakip.boy / (bizim.boy + rakip.boy);
+    const oran = 0.5 + (pay - 0.5) * 0.35;
+    this.kamera.dovusKadraji = {
+      x: a.x + (b.x - a.x) * oran,
+      y: a.y + (b.y - a.y) * oran,
+      z: a.z + (b.z - a.z) * oran,
+      cap: Math.max(iri * 1.15, ara + bizim.yaricap + rakip.yaricap),
+      eksen: Math.atan2(b.x - a.x, b.z - a.z),
+      donebilir: this.egitmen.hiz < 0.5,
+    };
+    this.yaban.dovusAlani = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: 6.5 + iri };
   }
 
   private dovusBitti(dovus: Dovus): void {
@@ -633,6 +809,7 @@ export class Macera {
     }
     dovus.kes();
     this.dovus = null;
+    this.kamera.cekimiKes();
     this.saldiriMolasi = SALDIRI_MOLASI;
     this.yaban.mesgulYap(dovus.rakip, false);
     for (const yaren of dovus.ayaktakiler) yaren.takibeDon();
@@ -653,7 +830,8 @@ export class Macera {
   private kisilerleKonus(): void {
     // Yoldaş seçilene kadar "E", Usta Ocağı'ndaki tanışma içindir.
     if (this.koleksiyon.sayi === 0) return;
-    const mesgul = this.dovus !== null || this.atis !== null || this.meydan !== null;
+    const mesgul =
+      this.dovus !== null || this.atis !== null || this.meydan !== null || this.binicilik.binek !== null;
     const yakin = mesgul ? null : this.halk.yakindaki(this.egitmen);
     this.arayuz.etkilesimGoster(yakin ? `${yakin.kisi.ad} ile konuş` : null);
     if (!yakin || !this.girdi.basildiMi("KeyE")) return;
@@ -826,7 +1004,11 @@ export class Macera {
   /** Görev satırı: oyuncuyu sıradaki arenaya, yareni yetmiyorsa yakalamaya yönlendirir. */
   private gorevMetni(): string {
     const siradaki = this.halk.siradakiArena();
-    if (!siradaki) return "Bütün arenalar senin! Sırtı aş: Dış Yaban'da devler, koyda deniz yarenleri, gökte uçanlar var";
+    if (!siradaki) {
+      return this.gorulenAdalar.size < ADALAR.length
+        ? `Bütün arenalar senin! Bir yarene bin (R), açık denizdeki adaları bul: ${this.gorulenAdalar.size}/${ADALAR.length}`
+        : "Bütün arenaları kazandın, bütün adaları gördün! Koleksiyonunu tamamla";
+    }
     const { arena } = siradaki;
     if (this.meydan) return `${this.meydan.sahne.arena.ad}: rakiplerin hepsini yen`;
     const eksik = arena.gerekenYaren - this.koleksiyon.sayi;
@@ -882,18 +1064,21 @@ export class Macera {
   }
 
   /** Darbenin ağırlığı: kamera sarsılır, güçlü darbelerde zaman ağırlaşır, ekran parlar. */
-  private darbeyiHissettir(olay: HasarOlayi): void {
+  private darbeyiHissettir(olay: HasarOlayi, saldiran: Yaren): void {
     const bize = olay.bize;
     const etkili = olay.carpan > 1;
     if (olay.bayiltti) {
-      // Dövüşü bitiren darbe: uzun ağır çekim, kamera bayılan yarene yaklaşır.
-      const orta = olay.hedef.govdeOrtasi;
-      akis.agirCekim(0.16, 0.95);
-      this.kamera.vurgula(orta.x, orta.y, orta.z, 1.5);
+      // Dövüşü bitiren darbe: uzun ağır çekim, kamera bayılan yarenin çevresinde döner.
+      this.yonetmen.bayilma(olay.hedef, saldiran, olay.agir);
       this.kamera.sars(olay.gucle ? 0.4 : 0.22);
-      this.arayuz.sinema(1.7);
+      this.arayuz.sinema(2.1);
       this.arayuz.parla(bize ? "kirmizi" : "beyaz");
+    } else if (this.yonetmen.carpma(olay, saldiran)) {
+      this.kamera.sars(etkili ? 0.42 : 0.28);
+      this.arayuz.sinema(1.5);
+      this.arayuz.parla(etkili ? "beyaz" : bize ? "kirmizi" : "beyaz");
     } else if (olay.agir) {
+      akis.don(0.07);
       akis.agirCekim(etkili ? 0.14 : 0.24, etkili ? 0.34 : 0.17);
       this.kamera.sars(etkili ? 0.36 : olay.carpan < 1 ? 0.1 : 0.22);
       if (etkili) this.arayuz.parla("beyaz");
@@ -902,7 +1087,10 @@ export class Macera {
       // Seri güçlerin tek tek atışları zamanı ağırlaştırmaz.
       this.kamera.sars(0.08);
     } else {
-      this.kamera.sars(bize ? 0.06 : 0.045);
+      // Yakın vuruşta kısacık bir donma, darbenin ağırlığını verir; iri saldıranınki daha uzundur.
+      const agirlik = Math.min(1, saldiran.boy / 2.4);
+      akis.don(0.03 + agirlik * 0.05);
+      this.kamera.sars((bize ? 0.06 : 0.045) + agirlik * 0.08);
     }
   }
 
@@ -1099,7 +1287,7 @@ export class Macera {
 
   /** Sıradaki yareni yoldaşın yanına destek olarak çağırır. */
   private destekCagir(no?: number): void {
-    if (this.atis) return;
+    if (this.atis || this.binekteEngelle()) return;
     if (this.meydan) {
       this.arayuz.bildir("Arenada bire bir dövüşülür; destek çağrılmaz");
       return;
@@ -1174,6 +1362,13 @@ export class Macera {
     this.arayuz.bildir(`${yarenAdi(birey)} dinlendi ve yanına döndü`);
   }
 
+  /** Binekteyken sahadaki yarenler değişmez; oyuncuya önce inmesi söylenir. */
+  private binekteEngelle(): boolean {
+    if (!this.binicilik.binek) return false;
+    this.arayuz.bildir("Önce yareninden in (R)");
+    return true;
+  }
+
   private siradakiniCagir(): void {
     const siradaki = this.koleksiyon.siradaki();
     if (!siradaki) {
@@ -1189,7 +1384,7 @@ export class Macera {
   private yoldasDegistir(no: number): void {
     const onceki = this.koleksiyon.yoldas;
     if (onceki?.no === no && this.yoldas) return;
-    if (this.atis) return;
+    if (this.atis || this.binekteEngelle()) return;
     const birey = this.koleksiyon.bul(no);
     if (!birey) return;
     if (!this.koleksiyon.yoldasYap(no)) {
@@ -1384,7 +1579,9 @@ export class Macera {
         ? `Arena yareni · ${gucTuslari} · Tab — yaren değiştir · F — çekil`
         : this.dovus
           ? `${gucTuslari} · G — destek çağır · Q — kristal at · F — geri çağır`
-          : `${mizac} · F — yoldaşını sal · Q — kristal at`,
+          : this.binicilik.binek
+            ? `${mizac} · Q — kristal at · dövüşmek için in (R)`
+            : `${mizac} · F — yoldaşını sal · Q — kristal at`,
     });
   }
 }

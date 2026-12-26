@@ -1,5 +1,8 @@
 import { yumusatma } from "./matematik";
 
+/** Darbe anında akışın hızı; tam sıfır olmaz ki hiçbir hesap sıfıra bölünmesin. */
+const DONMA_HIZI = 0.03;
+
 /**
  * Oyunun akış hızı: ağır çekim buradan yönetilir. Güçlü bir darbe ya da
  * bayılma anında akış kısa süreliğine yavaşlar, sonra yumuşakça eski hızına
@@ -11,6 +14,9 @@ export class ZamanAkisi {
 
   private hedef = 1;
   private kalan = 0;
+  /** Darbe anının donması: kalan süresi ve bitince dönülecek hız. */
+  private donma = 0;
+  private donmaOncesi = 1;
 
   /**
    * Akışı yavaşlatır.
@@ -22,6 +28,12 @@ export class ZamanAkisi {
     this.kalan = Math.max(this.kalan, sure);
   }
 
+  /** Akışı bir an için neredeyse durdurur: darbenin indiği kare gözde kalır, vuruş ağır hissedilir. */
+  don(sure: number): void {
+    if (this.donma <= 0) this.donmaOncesi = this.olcek;
+    this.donma = Math.max(this.donma, sure);
+  }
+
   /** Ağır çekim sürüyor mu. */
   get yavas(): boolean {
     return this.kalan > 0;
@@ -29,6 +41,11 @@ export class ZamanAkisi {
 
   /** @param gercekDt Karenin gerçek süresi (saniye). */
   guncelle(gercekDt: number): void {
+    if (this.donma > 0) {
+      this.donma -= gercekDt;
+      this.olcek = this.donma > 0 ? DONMA_HIZI : this.donmaOncesi;
+      if (this.donma > 0) return;
+    }
     if (this.kalan > 0) {
       this.kalan -= gercekDt;
       // Yavaşlama neredeyse anında oturur; darbe anı kaçmasın.
@@ -45,6 +62,7 @@ export class ZamanAkisi {
     this.olcek = 1;
     this.hedef = 1;
     this.kalan = 0;
+    this.donma = 0;
   }
 }
 

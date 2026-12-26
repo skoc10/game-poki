@@ -6,12 +6,16 @@ import {
   HemisphericLight,
   Mesh,
   MeshBuilder,
+  PointLight,
   Scene,
   StandardMaterial,
   Vector3,
   VertexBuffer,
 } from "@babylonjs/core";
 import { kistir } from "../cekirdek/matematik";
+
+/** Güçlerin çevresini aydınlatan, olağanda sönük duran ışığın adı. */
+export const GUC_ISIGI = "gucIsigi";
 
 const UFUK = new Color3(0.8, 0.9, 0.95);
 const TEPE = new Color3(0.3, 0.57, 0.9);
@@ -22,7 +26,7 @@ export function gokyuzuOlustur(sahne: Scene): void {
   sahne.fogMode = Scene.FOGMODE_LINEAR;
   sahne.fogColor = UFUK;
   sahne.fogStart = 95;
-  sahne.fogEnd = 420;
+  sahne.fogEnd = 460;
 
   const yaricap = 600;
   const kubbe = MeshBuilder.CreateSphere(
@@ -65,6 +69,12 @@ export function isiklariKur(sahne: Scene): CascadedShadowGenerator {
   gunes.intensity = 0.75;
   gunes.diffuse = new Color3(1, 0.95, 0.84);
   gunes.specular = new Color3(0.2, 0.2, 0.2);
+
+  // Dövüş ışığı baştan kurulur; sonradan eklense bütün malzemeler yeniden derlenir, oyun takılırdı.
+  const gucIsigi = new PointLight(GUC_ISIGI, new Vector3(0, -50, 0), sahne);
+  gucIsigi.intensity = 0;
+  gucIsigi.range = 16;
+  gucIsigi.specular = Color3.Black();
 
   const golgeler = new CascadedShadowGenerator(2048, gunes);
   golgeler.numCascades = 3;

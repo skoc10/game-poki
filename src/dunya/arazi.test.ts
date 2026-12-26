@@ -18,6 +18,7 @@ import {
   yolUzakligi,
 } from "./arazi";
 
+import { ADALAR, adaBul } from "./adalar";
 import { YAYA_SINIRI } from "./hareket";
 
 const arazi = new Arazi();
@@ -98,6 +99,30 @@ describe("arazi", () => {
     expect(arazi.yukseklik(YAYLA.x, YAYLA.z)).toBeGreaterThan(14);
     // Koy Çayırova'ya taşmaz.
     expect(Math.hypot(KOY.x, KOY.z) - KOY.r * 1.15).toBeGreaterThan(ALAN_YARICAPI + 20);
+  });
+
+  it("uzak adalar açık denizde, dünyanın içinde ve yürünebilir karalardır", () => {
+    for (const ada of ADALAR) {
+      const uzaklik = Math.hypot(ada.x, ada.z);
+      expect(uzaklik + ada.r * 1.3, ada.ad).toBeLessThan(DUNYA_YARICAPI);
+      expect(adaBul(ada.x, ada.z)).toBe(ada);
+      let kara = 0;
+      let dik = 0;
+      let toplam = 0;
+      for (let dx = -ada.r; dx <= ada.r; dx += 4) {
+        for (let dz = -ada.r; dz <= ada.r; dz += 4) {
+          if (Math.hypot(dx, dz) > ada.r * 0.75) continue;
+          toplam++;
+          if (arazi.yukseklik(ada.x + dx, ada.z + dz) > SU_SEVIYESI + 0.3) kara++;
+          if (arazi.egim(ada.x + dx, ada.z + dz) > YAYA_SINIRI.azamiTirmanma) dik++;
+        }
+      }
+      expect(kara / toplam, ada.ad).toBeGreaterThan(0.8);
+      expect(dik / toplam, ada.ad).toBeLessThan(0.12);
+      // Ana ada ile arasında yürüyerek geçilemeyen derin su vardır.
+      const oran = 345 / uzaklik;
+      expect(arazi.suDerinligi(ada.x * oran, ada.z * oran), ada.ad).toBeGreaterThan(3);
+    }
   });
 
   it("ızgaranın dışındaki noktalar kenara sıkıştırılır", () => {
