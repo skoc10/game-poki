@@ -8,7 +8,7 @@ import { HAVA_SINIRI, KARA_SINIRI, SU_SINIRI, hareketCozumle, type HareketSiniri
 import { bireyOlustur, gucCarpani, type YarenBireyi } from "../kurallar/birey";
 import { bilinenGucSayisi, turunGucleri } from "../veri/gucler";
 import { IzTakibi } from "../kurallar/izTakibi";
-import type { GucTanimi, YarenTuru } from "../veri/yarenler";
+import type { GucTanimi, YarenGorunumu, YarenTuru } from "../veri/yarenler";
 import { YarenModeli } from "./yarenModeli";
 
 /**
@@ -58,6 +58,8 @@ const BOS_ENGELLER = new EngelIzgarasi();
 const ENGEL_USTU = 2.4;
 /** Uçan yarenin dövüşürken ve eğitmenini izlerken yerden yüksekliği (metre). */
 const ALCAK_UCUS = 0.55;
+/** Alfa yarenin biçim değiştirirken büyüyerek belirme süresi (saniye). */
+const DONUSUM_SURESI = 0.6;
 
 /** Dünyadaki bir yaren: modeli, durumu ve hareketi. */
 export class Yaren {
@@ -83,7 +85,15 @@ export class Yaren {
   /** Evrim kademesinin boy çarpanı; evrilince yeni değerine doğru ağır ağır büyür. */
   private kademeBoyu: number;
 
-  readonly model: YarenModeli;
+  /** O an görünen model; alfa yaren dönüşünce öbür modeline geçer. */
+  model: YarenModeli;
+  /** Alfa yaren dövüş biçimine dönüşmüş mü. */
+  donusmus = false;
+  /** Küçük biçimin ve (kurulduysa) dönüşmüş biçimin modelleri. */
+  private readonly kucukModel: YarenModeli;
+  private alfaModel: YarenModeli | null = null;
+  /** Dönüşüm geçişi: biçim değişince 0'dan 1'e çıkar, model o sırada büyüyerek belirir. */
+  private gecis = 1;
   /** Bu karede gidilmek istenen yer ve hız; her karede yeniden verilmelidir. */
   private niyet: { x: number; z: number; hiz: number } | null = null;
   /** Bu karede bakılmak istenen nokta. */
@@ -101,7 +111,7 @@ export class Yaren {
    * @param yukseklik Beklerken zeminden ne kadar yukarıda durduğu (minderin yüksekliği).
    */
   constructor(
-    sahne: Scene,
+    private readonly sahne: Scene,
     private readonly dunya: Dunya,
     readonly tur: YarenTuru,
     x: number,
@@ -118,7 +128,8 @@ export class Yaren {
     this.sinir = tur.yasam === "hava" ? HAVA_SINIRI : tur.yasam === "su" ? SU_SINIRI : KARA_SINIRI;
     this.tabanOlcek = secenekler.olcek ?? 1;
     this.kademeBoyu = kademe(this.birey.tur, this.birey.seviye).boy;
-    this.model = new YarenModeli(sahne, tur, dunya.golgeler, secenekler.zamanKaymasi);
+    this.kucukModel = new YarenModeli(sahne, tur, dunya.golgeler, secenekler.zamanKaymasi);
+    this.model = this.kucukModel;
     this.model.kok.scaling.setAll(this.olcek);
     this.model.kok.position.set(x, this.zemin() + yukseklik, z);
     this.model.kok.rotation.y = yon;
@@ -135,7 +146,7 @@ export class Yaren {
       const aday = this.dunya.engeller.cozumle(
         this.x + Math.sin(taban + sapma) * INIS_UZAKLIGI,
         this.z + Math.cos(taban + sapma) * INIS_UZAKLIGI,
-        this.tur.gorunum.yaricap,
+        this.gorunum.yaricap,
       );
       hedef ??= aday;
       if (Math.hypot(aday.x - lider.x, aday.z - lider.z) >= LIDERE_EN_AZ_UZAKLIK) {
@@ -154,9 +165,54 @@ export class Yaren {
     return this.tabanOlcek * this.kademeBoyu;
   }
 
-  /** Yarenin o anki adı; evrildikçe değişir. */
+  /** O anki biçiminin görünümü: alfa yaren dönüşmüşse dövüş biçimininki. */
+  get gorunum(): YarenGorunumu {
+    return this.donusmus && this.tur.alfa ? this.tur.alfa.gorunum : this.tur.gorunum;
+  }
+
+  /** Yarenin o anki adı; evrildikçe değişir, dönüşmüş alfa dövüş biçiminin adını taşır. */
   get ad(): string {
-    return yarenAdi(this.birey);
+    return this.donusmus && this.tur.alfa ? this.tur.alfa.ad : yarenAdi(this.birey);
+  }
+
+  /** Dönüşmüş alfanın saldırı ve savunma çarpanları; dönüşmemişse 1. */
+  get alfaCarpani(): { saldiri: number; savunma: number } {
+    const alfa = this.donusmus ? this.tur.alfa : undefined;
+    return { saldiri: alfa?.saldiri ?? 1, savunma: alfa?.savunma ?? 1 };
+  }
+
+  /**
+   * Alfa yareni dövüş biçimine dönüştürür ya da küçük haline döndürür.
+   * Biçim değişirse true döndürür; alfa olmayan türde bir şey yapmaz.
+   */
+  donustur(acik: boolean): boolean {
+    const alfa = this.tur.alfa;
+    if (!alfa || acik === this.donusmus) return false;
+    if (acik && !this.alfaModel) {
+      // Dövüş biçiminin modeli ilk dönüşümde kurulur; şablonu türünkinden ayrı tutulur.
+      const bicim = { ...this.tur, kimlik: `${this.tur.kimlik}-alfa`, gorunum: alfa.gorunum } as unknown as YarenTuru;
+      this.alfaModel = new YarenModeli(this.sahne, bicim, this.dunya.golgeler);
+    }
+    const eski = this.model;
+    const yeni = acik ? this.alfaModel! : this.kucukModel;
+    this.donusmus = acik;
+    yeni.kok.position.copyFrom(eski.kok.position);
+    yeni.kok.rotation.y = eski.kok.rotation.y;
+    yeni.ucuyor = eski.ucuyor;
+    yeni.bayilt(this.baygin);
+    yeni.goster(eski.kok.isEnabled());
+    eski.goster(false);
+    this.model = yeni;
+    this.gecis = 0;
+    this.olcegiUygula();
+    return true;
+  }
+
+  private olcegiUygula(): void {
+    // Yeni biçim küçükten başlayıp hafifçe taşarak tam boyuna gelir.
+    const t = this.gecis;
+    const belirme = t >= 1 ? 1 : 0.25 + 0.75 * (1 - Math.pow(1 - t, 3)) + Math.sin(t * Math.PI) * 0.12;
+    this.model.kok.scaling.setAll(Math.max(0.001, this.olcek * this.buyume * belirme));
   }
 
   /** İmza gücünün o anki adı. */
@@ -188,12 +244,12 @@ export class Yaren {
 
   /** Çarpışma yarıçapı (metre). */
   get yaricap(): number {
-    return this.tur.gorunum.yaricap * this.olcek;
+    return this.gorunum.yaricap * this.olcek;
   }
 
   /** Gövdesinin ortası; güçler ve kristal buraya nişan alır. */
   get govdeOrtasi(): { x: number; y: number; z: number } {
-    return { x: this.x, y: this.model.kok.position.y + this.tur.gorunum.boy * this.olcek * 0.5, z: this.z };
+    return { x: this.x, y: this.model.kok.position.y + this.gorunum.boy * this.olcek * 0.5, z: this.z };
   }
 
   /** Çiziliyor ve güncelleniyor mu; uzaktaki yabanıl yarenler kapatılır. */
@@ -208,7 +264,7 @@ export class Yaren {
   /** Yarenin görünen büyüklüğü: 1 tam boy, 0 görünmez. Kristale girerken küçülür. */
   set buyukluk(deger: number) {
     this.buyume = deger;
-    this.model.kok.scaling.setAll(Math.max(0.001, this.olcek * deger));
+    this.olcegiUygula();
   }
 
   get buyukluk(): number {
@@ -277,7 +333,8 @@ export class Yaren {
 
   /** Yareni sahneden kaldırır. */
   kaldir(): void {
-    this.model.kaldir();
+    this.kucukModel.kaldir();
+    this.alfaModel?.kaldir();
   }
 
   /** Yareni bir kare ilerletir. */
@@ -288,7 +345,11 @@ export class Yaren {
     const hedefBoy = kademe(this.birey.tur, this.birey.seviye).boy;
     if (Math.abs(hedefBoy - this.kademeBoyu) > 0.002) {
       this.kademeBoyu += (hedefBoy - this.kademeBoyu) * yumusatma(2.5, dt);
-      this.model.kok.scaling.setAll(Math.max(0.001, this.olcek * this.buyume));
+      this.olcegiUygula();
+    }
+    if (this.gecis < 1) {
+      this.gecis = Math.min(1, this.gecis + dt / DONUSUM_SURESI);
+      this.olcegiUygula();
     }
 
     if (this.baygin) {
@@ -323,7 +384,7 @@ export class Yaren {
   private zemin(): number {
     const arazi = this.dunya.arazi.yukseklik(this.x, this.z);
     // Deniz yareni suda sırtı dışarıda yüzer; uçan yaren suyun üstünde kalır.
-    if (this.tur.yasam === "su") return Math.max(arazi, SU_SEVIYESI - this.tur.gorunum.boy * this.olcek * 0.62);
+    if (this.tur.yasam === "su") return Math.max(arazi, SU_SEVIYESI - this.gorunum.boy * this.olcek * 0.62);
     if (this.tur.yasam === "hava") return Math.max(arazi, SU_SEVIYESI);
     return Math.max(arazi, SU_SEVIYESI - 0.3);
   }

@@ -24,6 +24,13 @@ export class TakipKamerasi {
   /** Dikey açı (radyan); büyüdükçe kamera yukarıdan bakar. */
   egim = 0.32;
 
+  /**
+   * Bakış noktasının sağa kayması istenen miktar (metre). Tabletle tararken
+   * eğitmen ekranın ortasından çekilir ki imlecin önü açık kalsın.
+   */
+  yanKayma = 0;
+  private suankiYanKayma = 0;
+
   private mesafe = OYUN_MESAFESI;
   private istenenMesafe = OYUN_MESAFESI;
   private readonly odak = new Vector3();
@@ -107,9 +114,11 @@ export class TakipKamerasi {
     vurgu.kalan = Math.max(0, vurgu.kalan - dt);
     vurgu.agirlik += ((vurgu.kalan > 0 ? 1 : 0) - vurgu.agirlik) * yumusatma(vurgu.kalan > 0 ? 9 : 3.5, dt);
     const kayma = vurgu.agirlik * vurgu.kayma;
-    const bakisX = hedefX + (vurgu.x - hedefX) * kayma;
-    const bakisY = hedefY + ODAK_YUKSEKLIGI + (vurgu.y - hedefY - ODAK_YUKSEKLIGI) * kayma;
-    const bakisZ = hedefZ + (vurgu.z - hedefZ) * kayma;
+    this.suankiYanKayma += (this.yanKayma - this.suankiYanKayma) * yumusatma(9, dt);
+    const yan = this.suankiYanKayma;
+    const bakisX = hedefX + (vurgu.x - hedefX) * kayma + Math.cos(this.sapma) * yan;
+    const bakisY = hedefY + ODAK_YUKSEKLIGI + (vurgu.y - hedefY - ODAK_YUKSEKLIGI) * kayma + yan * 0.25;
+    const bakisZ = hedefZ + (vurgu.z - hedefZ) * kayma - Math.sin(this.sapma) * yan;
     this.kamera.fov += (GORUS_ACISI - vurgu.daralma * vurgu.agirlik - this.kamera.fov) * yumusatma(10, dt);
 
     this.odak.x += (bakisX - this.odak.x) * takip;

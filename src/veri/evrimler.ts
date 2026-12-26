@@ -39,6 +39,7 @@ function kademeler(
 }
 
 const DEV_BOYLARI = [1.14, 1.3] as const;
+const ALFA_BOYLARI = [1.12, 1.25] as const;
 
 export const EVRIMLER: Record<YarenKimligi, readonly EvrimKademesi[]> = {
   korpul: kademeler(["Korpul", "Közpul", "Alazpul"]),
@@ -59,6 +60,14 @@ export const EVRIMLER: Record<YarenKimligi, readonly EvrimKademesi[]> = {
   cirpi: kademeler(["Çırpı", "Kanatçı", "Boranca"]),
   korkanat: kademeler(["Korkanat", "Alazkanat", "Güneşkanat"], [1.2, 1.4]),
   bulutay: kademeler(["Bulutay", "Gökyay", "Semahan"], DEV_BOYLARI),
+  ebrukanat: kademeler(["Ebrukanat", "Ebruhan", "Ebrusultan"], DEV_BOYLARI),
+  ayazkus: kademeler(["Ayazkuş", "Tipikuş", "Borankuş"], [1.2, 1.4]),
+  adabaga: kademeler(["Adabağa", "Kayabağa", "Kıtabağa"], DEV_BOYLARI),
+  suyilan: kademeler(["Suyılan", "Dalgayılan", "Enginyılan"], [1.2, 1.4]),
+  // Alfalar evrilince az büyür; asıl büyüme dönüşümdedir.
+  bidik: kademeler(["Bıdık", "Bıdıkça", "Bıdıkhan"], ALFA_BOYLARI),
+  kabarcik: kademeler(["Kabarcık", "Köpürcük", "Köpükhan"], ALFA_BOYLARI),
+  kivilca: kademeler(["Kıvılca", "Çakınca", "Şimşekçe"], ALFA_BOYLARI),
 };
 
 /** Yarenin verilen seviyede hangi kademede olduğu: 0 ilk, 2 son kademe. */

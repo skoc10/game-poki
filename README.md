@@ -24,6 +24,10 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 - Gökte **uçan yarenler** süzülür: Çırpı sürüleri, ateş kanatlı Korkanat ve denizin üstünde dev Bulutay. Dövüşürken alçalırlar.
 - Her yarenin **üç gücü** var (`1` `2` `3`): imza gücü, 6. seviyede öğrenilen seri atış, 12. seviyede öğrenilen ağır güç. Güçler koleksiyon ekranından **Güç Özü** ile beş kademeye kadar geliştirilir; her kademe hasarı %15 artırır. Güç Özü yabanıl yarenleri yenince (devlerden üç kat), yaren yakalayınca ve arenalardan kazanılır.
 - **Aynı anda üç yaren** dışarıda olabilir: `G` sıradaki yareni desteğe çağırır, `B` destekleri geri alır. Destekler yoldaşla birlikte dövüşür ve güçlerini kendileri kullanır; komut yoldaştadır. Yoldaş bayılırsa komut sıradaki desteğe geçer. Arenalarda dövüş bire birdir.
+- **Seviyeler çeşitli:** aynı sürüde yavrular (alanının 2–4 seviye altı) ve yaşlılar (3–7 seviye üstü) da doğar; yabanıl yaren senin yareninden zayıf da olabilir, güçlü de.
+- **Tabletle tarama (`T`):** ekranın ortasındaki imleci bir yarenin üstüne getirince tablet onun seviyesini, yoldaşınla seviye farkını, elementini, güç puanını, can/saldırı/savunma/hız değerlerini ve güçlerini gösterir.
+- **Yeni iri türler:** gökte Ebrukanat (dev pervane) ve Ayazkuş (buz kanatlı yırtıcı); açık denizde Adabağa (sırtında ada taşıyan dev kaplumbağa) ve Suyılan.
+- **Alfa yarenler:** Bıdık (kara), Kabarcık (deniz) ve Kıvılca (gök) avuç içi kadardır; alınlarında küçük bir yıldız parlar. Dövüşe girince bambaşka, dev bir biçime dönüşürler (Dağkoç, Kabaran, Gökgürler), dövüş bitince küçülürler. Yakalanıp koleksiyona katılabilirler; seninkiler de dövüşte dönüşür.
 
 Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).
 
@@ -67,6 +71,7 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 | `Q` | Hedefteki yarene Yuva Kristali at |
 | `Tab` | Sıradaki yareni çağır |
 | `H` | Yoldaşa şifa meyvesi ver |
+| `T` | Tableti aç/kapat; imlecin altındaki yareni tara |
 | `C` | Koleksiyon; yoldaş seç, desteğe çağır, güçleri Güç Özü ile geliştir |
 | Fare | Kamerayı çevir (ekrana tıklayınca fare oyuna kilitlenir) |
 | Tekerlek | Yaklaş, uzaklaş |
