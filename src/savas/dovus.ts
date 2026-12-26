@@ -372,7 +372,7 @@ export class Dovus {
     if (!guc || yaren.baygin || rakip.baygin) return;
     const efekt = guc.efekt;
     // İri yarenin ve gelişmiş gücün cismi daha iridir; seri atışlar küçüktür.
-    const irilik = Math.pow(kistir((yaren.tur.gorunum.boy * yaren.olcek) / 0.9, 1, 4.5), 0.55);
+    const irilik = Math.pow(kistir((yaren.gorunum.boy * yaren.olcek) / 0.9, 1, 4.5), 0.55);
     const boyut = (0.4 + yaren.gucununCarpani(sira) * 0.6) * irilik * ((guc.adet ?? 1) > 1 ? 0.6 : guc.guc > 20 ? 1.25 : 1);
     this.mermiler.push({ mermi: new GucMermisi(this.sahne, this.dunya, yaren, rakip, efekt, boyut), guc, sira });
     const orta = yaren.govdeOrtasi;
@@ -449,8 +449,9 @@ export class Dovus {
     const carpan = guc ? elementCarpani(saldiran.tur.element, hedef.tur.element) : 1;
     const miktar = hasarHesapla({
       guc: deger,
-      saldiri: saldiranOzellik.saldiri,
-      savunma: hedefOzellik.savunma,
+      // Dönüşmüş alfa daha sert vurur, daha az hasar alır.
+      saldiri: saldiranOzellik.saldiri * saldiran.alfaCarpani.saldiri,
+      savunma: hedefOzellik.savunma * hedef.alfaCarpani.savunma,
       carpan,
       oynaklik: this.rastgele(),
     });

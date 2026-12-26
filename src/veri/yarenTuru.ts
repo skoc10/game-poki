@@ -80,7 +80,16 @@ export type YarenKimligi =
   // Uçan yarenler
   | "cirpi"
   | "korkanat"
-  | "bulutay";
+  | "bulutay"
+  | "ebrukanat"
+  | "ayazkus"
+  // Açık denizin irileri
+  | "adabaga"
+  | "suyilan"
+  // Alfa yarenler: küçük görünür, dövüşte dönüşür
+  | "bidik"
+  | "kabarcik"
+  | "kivilca";
 
 /**
  * Yarenin huyu; yabandayken oyuncuya nasıl davrandığını ve ne kadar kolay
@@ -127,6 +136,20 @@ export interface GucTanimi {
   seviye?: number;
 }
 
+/**
+ * Alfa yarenin dövüşte büründüğü biçim. Yaren dövüşe girince bu biçime
+ * dönüşür, dövüş bitince yeniden küçük haline döner.
+ */
+export interface AlfaBicimi {
+  /** Dönüşmüş halin adı. */
+  ad: string;
+  tanim: string;
+  /** Dönüşmüşken saldırıya ve savunmaya uygulanan çarpanlar. */
+  saldiri: number;
+  savunma: number;
+  gorunum: YarenGorunumu;
+}
+
 export interface YarenTuru {
   kimlik: YarenKimligi;
   ad: string;
@@ -144,6 +167,8 @@ export interface YarenTuru {
   yasam?: Yasam;
   /** Uçan yarenin yabanda süzüldüğü yükseklik (metre). */
   ucus?: number;
+  /** Alfa türlerde dövüşte büründüğü biçim; verilmezse tür alfa değildir. */
+  alfa?: AlfaBicimi;
   gorunum: YarenGorunumu;
 }
 

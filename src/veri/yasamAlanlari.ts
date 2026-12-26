@@ -88,4 +88,26 @@ export const YASAM_ALANLARI: ReadonlyArray<YasamAlani> = [
   { kimlik: "bulutay-koy", tur: "bulutay", x: 190, z: -150, r: 32, adet: [1, 1], seviye: [14, 16] },
   { kimlik: "bulutay-kuzeydogu", tur: "bulutay", x: 235, z: 205, r: 32, adet: [1, 1], seviye: [14, 16] },
   { kimlik: "bulutay-guneybati", tur: "bulutay", x: -215, z: -200, r: 32, adet: [1, 1], seviye: [15, 17] },
+
+  // --- Gökyüzünün irileri ---
+  { kimlik: "ebrukanat-bati", tur: "ebrukanat", x: -125, z: 70, r: 28, adet: [1, 1], seviye: [13, 15] },
+  { kimlik: "ebrukanat-dogu", tur: "ebrukanat", x: 175, z: 150, r: 28, adet: [1, 1], seviye: [14, 16] },
+  { kimlik: "ayazkus-yayla", tur: "ayazkus", x: -65, z: 240, r: 30, adet: [1, 1], seviye: [15, 17] },
+  { kimlik: "ayazkus-bati", tur: "ayazkus", x: -250, z: 150, r: 30, adet: [1, 1], seviye: [14, 16] },
+
+  // --- Açık denizin irileri ---
+  { kimlik: "adabaga-kuzeydogu", tur: "adabaga", x: 240, z: 210, r: 24, adet: [1, 1], seviye: [16, 18] },
+  { kimlik: "adabaga-guneybati", tur: "adabaga", x: -220, z: -205, r: 24, adet: [1, 1], seviye: [16, 18] },
+  { kimlik: "suyilan-koy", tur: "suyilan", x: 150, z: -172, r: 22, adet: [1, 1], seviye: [14, 16] },
+  { kimlik: "suyilan-bati", tur: "suyilan", x: -305, z: 60, r: 22, adet: [1, 1], seviye: [15, 17] },
+
+  // --- Alfa yarenler: küçük görünür, dövüşte dönüşür ---
+  { kimlik: "bidik-cayir", tur: "bidik", x: -88, z: 30, r: 8, adet: [1, 1], seviye: [5, 7] },
+  { kimlik: "bidik-kuzey", tur: "bidik", x: 60, z: 172, r: 10, adet: [1, 1], seviye: [11, 13] },
+  { kimlik: "bidik-guneybati", tur: "bidik", x: -190, z: -92, r: 10, adet: [1, 1], seviye: [12, 14] },
+  { kimlik: "kabarcik-koy", tur: "kabarcik", x: 120, z: -140, r: 14, adet: [1, 2], seviye: [10, 12] },
+  { kimlik: "kabarcik-bati", tur: "kabarcik", x: -292, z: 100, r: 16, adet: [1, 2], seviye: [12, 14] },
+  { kimlik: "kivilca-cayir", tur: "kivilca", x: 10, z: 70, r: 12, adet: [1, 1], seviye: [6, 8] },
+  { kimlik: "kivilca-bati", tur: "kivilca", x: -140, z: -40, r: 14, adet: [1, 1], seviye: [12, 14] },
+  { kimlik: "kivilca-dogu", tur: "kivilca", x: 212, z: 30, r: 14, adet: [1, 1], seviye: [13, 15] },
 ];

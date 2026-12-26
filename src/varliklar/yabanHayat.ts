@@ -1,3 +1,5 @@
+import { yabanilSeviye } from "../kurallar/yabanilSeviye";
+import { kistir } from "../cekirdek/matematik";
 import type { Scene } from "@babylonjs/core";
 import { rastgeleUret } from "../cekirdek/rastgele";
 import { DUNYA_YARICAPI, SU_SEVIYESI } from "../dunya/arazi";
@@ -249,13 +251,14 @@ export class YabanHayat {
     const alan = topluluk.alan;
     const tur = YAREN_TURLERI[alan.tur];
     const [enAz, enCok] = alan.seviye;
-    const seviye = enAz + Math.floor(this.rastgele() * (enCok - enAz + 1));
+    // Kimi yavru, kimi yaşlı doğar; böylece oyuncudan zayıf da güçlü de bulunur.
+    const seviye = yabanilSeviye(enAz, enCok, this.rastgele(), this.rastgele());
     const cozulen = this.dunya.engeller.cozumle(yer.x, yer.z, tur.gorunum.yaricap + 0.05);
     const konum = this.durulabilir(cozulen, tur) ? cozulen : this.dogmaYeri(alan);
     const yaren = new Yaren(this.sahne, this.dunya, tur, konum.x, konum.z, yon, 0, {
       birey: bireyOlustur(0, tur.kimlik, seviye),
       // Yüksek seviyeliler biraz daha iridir.
-      olcek: 0.9 + this.rastgele() * 0.14 + (seviye - enAz) * 0.04,
+      olcek: 0.9 + this.rastgele() * 0.14 + kistir((seviye - enAz) * 0.04, -0.12, 0.2),
       zamanKaymasi: this.rastgele() * 20,
     });
     yaren.serbestBirak();

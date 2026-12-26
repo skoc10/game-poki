@@ -43,6 +43,27 @@ export interface HedefBilgisi {
   ipucu: string;
 }
 
+/** Tabletle taranan yarenin bilgileri. */
+export interface TaramaBilgisi {
+  ad: string;
+  seviye: number;
+  /** Yoldaşla seviye karşılaştırması: "Yoldaşından 3 seviye yüksek". */
+  fark: string;
+  /** Yoldaşa göre: 1 daha güçlü, -1 daha zayıf, 0 denk. */
+  farkYonu: -1 | 0 | 1;
+  element: string;
+  elementRengi: string;
+  /** Özelliklerinden hesaplanan tek sayılık güç. */
+  gucPuani: number;
+  can: string;
+  degerler: string;
+  huy: string;
+  /** Güçleri; öğrenmediklerinin yanında öğreneceği seviye yazar. */
+  gucler: ReadonlyArray<{ ad: string; guc: number; not: string }>;
+  /** Alfa dönüşümü, koleksiyonda olup olmadığı gibi ek notlar. */
+  not: string;
+}
+
 /** Koleksiyon penceresindeki bir yaren. */
 export interface KoleksiyonSatiri {
   no: number;
@@ -119,6 +140,8 @@ export class Arayuz {
   private sonYoldas = "";
   private sonHedef = "";
   private sonCanta = "";
+  private readonly tablet = bul<HTMLDivElement>("tablet");
+  private sonTarama = "";
 
   constructor() {
     window.addEventListener("keydown", (olay) => {
@@ -268,6 +291,54 @@ export class Arayuz {
     bul("hedef-element").style.background = bilgi.elementRengi;
     this.cubukAyarla(bul("hedef-can"), bilgi.canOrani, true);
     bul("hedef-ipucu").textContent = bilgi.ipucu;
+  }
+
+  /** Tablet tarama ekranını açar ya da kapatır. */
+  taramaAc(acik: boolean): void {
+    this.tablet.classList.toggle("gizli", !acik);
+    if (!acik) this.taramaYaz(null);
+  }
+
+  get taramaAcik(): boolean {
+    return !this.tablet.classList.contains("gizli");
+  }
+
+  /** İmlecin altındaki yarenin bilgilerini yazar; null verilirse "yaren yok" durumuna döner. */
+  taramaYaz(bilgi: TaramaBilgisi | null): void {
+    const ozet = bilgi ? JSON.stringify(bilgi) : "";
+    if (ozet === this.sonTarama) return;
+    this.sonTarama = ozet;
+    bul("tablet-bilgi").classList.toggle("gizli", bilgi === null);
+    bul("tablet-ipucu").classList.toggle("gizli", bilgi !== null);
+    bul("tablet-nisan").classList.toggle("kilitli", bilgi !== null);
+    if (!bilgi) return;
+    bul("tablet-adi").textContent = bilgi.ad;
+    bul("tablet-seviye").textContent = `Sv ${bilgi.seviye}`;
+    bul("tablet-element-rengi").style.background = bilgi.elementRengi;
+    const fark = bul("tablet-fark");
+    fark.textContent = bilgi.fark;
+    fark.dataset.yon = String(bilgi.farkYonu);
+    bul("tablet-element").textContent = bilgi.element;
+    bul("tablet-guc-puani").textContent = String(bilgi.gucPuani);
+    bul("tablet-can").textContent = bilgi.can;
+    bul("tablet-degerler").textContent = bilgi.degerler;
+    bul("tablet-huy").textContent = bilgi.huy;
+    bul("tablet-gucler").replaceChildren(
+      ...bilgi.gucler.map((guc) => {
+        const satir = document.createElement("li");
+        const ad = document.createElement("span");
+        ad.textContent = guc.ad;
+        const deger = document.createElement("span");
+        deger.className = "tablet-guc-degeri";
+        deger.textContent = guc.not ? `${guc.guc} · ${guc.not}` : String(guc.guc);
+        if (guc.not) satir.classList.add("ogrenilmemis");
+        satir.append(ad, deger);
+        return satir;
+      }),
+    );
+    const not = bul("tablet-not");
+    not.textContent = bilgi.not;
+    not.classList.toggle("gizli", bilgi.not === "");
   }
 
   /** Çantadaki eşya sayılarını yazar; null verilirse çantayı gizler. */

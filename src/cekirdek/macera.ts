@@ -1,5 +1,5 @@
 import { Matrix, MeshBuilder, Vector3, type Mesh, type Scene } from "@babylonjs/core";
-import type { Arayuz, KoleksiyonSatiri } from "../arayuz/arayuz";
+import type { Arayuz, KoleksiyonSatiri, TaramaBilgisi } from "../arayuz/arayuz";
 import { BASLANGIC } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { obadaMi } from "../dunya/yapiDuzeni";
@@ -12,8 +12,11 @@ import {
   dovusDeneyimi,
   dovusebilirMi,
   gerekenDeneyim,
+  gucCarpani,
+  ozellikler,
   type YarenBireyi,
 } from "../kurallar/birey";
+import { seviyeFarkiYazisi } from "../kurallar/yabanilSeviye";
 import { Koleksiyon, SAHA_SINIRI } from "../kurallar/koleksiyon";
 import { kristaliKirarMi, yakalamaOlasiligi } from "../kurallar/yakalama";
 import { Dovus, type HasarOlayi } from "../savas/dovus";
@@ -63,6 +66,16 @@ const YON_OKLARI = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 /** Koleksiyon penceresi açıkken içeriğin yenilenme aralığı (saniye). */
 const PENCERE_YENILEME = 0.5;
 
+/** Tabletin tarayabildiği en uzak mesafe (metre). */
+const TARAMA_MENZILI = 130;
+/** Yaren, ekranın ortasındaki imlece bu kadar yakınsa taranır (piksel). */
+const NISAN_YARICAPI = 46;
+
+/** Tablet açıkken kameranın sağa kayması (metre). */
+const TARAMA_KAYMASI = 1.25;
+
+const YASAM_ADI = { kara: "Kara", su: "Deniz", hava: "Gök" } as const;
+
 const MIZAC_ADI: Record<Mizac, string> = {
   baslangic: "Yoldaş",
   uysal: "Uysal",
@@ -99,6 +112,8 @@ export class Macera {
   yoldas: Yaren | null = null;
   /** Yoldaşın yanında dışarıda duran destek yarenler; dövüşe onunla birlikte girerler. */
   readonly destekler: Yaren[] = [];
+  /** Dövüşte dönüşmüş duran yabanıl alfa; dövüş bitince küçük haline döner. */
+  private donusenYabanil: Yaren | null = null;
   /** Süren dövüş. */
   dovus: Dovus | null = null;
   /** Hedef alınan yabanıl yaren. */
@@ -160,10 +175,12 @@ export class Macera {
 
     if (oynaniyor) {
       if (pencereAcikti) {
+        if (this.arayuz.taramaAcik) this.taramaAc(false);
         this.pencereTuslari(dt);
       } else {
         this.hedefSec();
         this.tuslar();
+        this.taramaGuncelle();
         this.kisilerleKonus();
         this.saldirganiKarsila();
       }
@@ -171,6 +188,7 @@ export class Macera {
       if (!this.arayuz.pencereAcik) {
         this.meydanGuncelle(dt);
         this.dovusGuncelle(dt);
+        this.alfalariEsle();
         this.atisGuncelle(dt);
         this.koleksiyon.zamanGecir(
           dt,
@@ -234,6 +252,140 @@ export class Macera {
     if (girdi.basildiMi("Tab")) this.siradakiniCagir();
     if (girdi.basildiMi("KeyH")) this.sifaVer(this.koleksiyon.yoldas?.no ?? 0);
     if (girdi.basildiMi("KeyC")) this.koleksiyonuAc();
+    if (girdi.basildiMi("KeyT")) {
+      const acik = !this.arayuz.taramaAcik;
+      this.taramaAc(acik);
+      ses.tik();
+      if (acik) this.arayuz.bildir("Tablet açık: imleci bir yarenin üstüne getir");
+    }
+  }
+
+  /** Tableti açar ya da kapatır; açıkken eğitmen imlecin önünden çekilsin diye kamera omuz üstüne kayar. */
+  private taramaAc(acik: boolean): void {
+    this.arayuz.taramaAc(acik);
+    this.kamera.yanKayma = acik ? TARAMA_KAYMASI : 0;
+  }
+
+  // -------------------------------------------------------------------------
+  // Tabletle tarama
+  // -------------------------------------------------------------------------
+
+  /** Tablet açıkken ekranın ortasındaki imlecin altında kalan yareni bulur ve bilgilerini yazar. */
+  private taramaGuncelle(): void {
+    if (!this.arayuz.taramaAcik) return;
+    const tuval = this.arayuz.tuval;
+    const ortaX = tuval.clientWidth / 2;
+    const ortaY = tuval.clientHeight / 2;
+    const adaylar = [...this.yaban.yarenler];
+    // Arena yarenleri yabanda sayılmaz; dövüşteki rakip de taranabilir.
+    if (this.dovus && !adaylar.includes(this.dovus.rakip)) adaylar.push(this.dovus.rakip);
+    let secilen: Yaren | null = null;
+    let enYakin = NISAN_YARICAPI;
+    for (const yaren of adaylar) {
+      if (!yaren.etkin) continue;
+      if (Math.hypot(yaren.x - this.egitmen.x, yaren.z - this.egitmen.z) - yaren.yaricap > TARAMA_MENZILI) continue;
+      const orta = yaren.govdeOrtasi;
+      const nokta = this.ekranaCevir(orta.x, orta.y, orta.z);
+      if (!nokta) continue;
+      // İri ya da yakın yarenin gövdesinin herhangi bir yeri imlecin altındaysa yeter.
+      const tepe = this.ekranaCevir(orta.x, orta.y + yaren.gorunum.boy * yaren.olcek * 0.5, orta.z);
+      const govdeYaricapi = tepe ? Math.abs(tepe.y - nokta.y) : 0;
+      const uzaklik = Math.max(0, Math.hypot(nokta.x - ortaX, nokta.y - ortaY) - govdeYaricapi);
+      // Eşitlikte öndeki yaren seçilsin diye mesafe küçük bir ağırlıkla katılır.
+      const puan = uzaklik + Math.hypot(yaren.x - this.egitmen.x, yaren.z - this.egitmen.z) * 0.02;
+      if (uzaklik < NISAN_YARICAPI && puan < enYakin) {
+        enYakin = puan;
+        secilen = yaren;
+      }
+    }
+    this.arayuz.taramaYaz(secilen ? this.taramaBilgisi(secilen) : null);
+  }
+
+  private taramaBilgisi(yaren: Yaren): TaramaBilgisi {
+    const birey = yaren.birey;
+    const tur = yaren.tur;
+    const element = ELEMENTLER[tur.element];
+    const deger = ozellikler(birey.tur, birey.seviye);
+    const carpan = yaren.alfaCarpani;
+    const saldiri = deger.saldiri * carpan.saldiri;
+    const savunma = deger.savunma * carpan.savunma;
+    const yoldas = this.koleksiyon.yoldas;
+    const fark = yoldas ? birey.seviye - yoldas.seviye : 0;
+    const notlar: string[] = [];
+    if (tur.alfa) {
+      notlar.push(
+        yaren.donusmus
+          ? `Alfa · ${yarenAdi(birey)} dönüştü; dövüş bitince küçülür`
+          : `Alfa yaren · küçük görünür, dövüşte dönüşür: ${tur.alfa.ad}`,
+      );
+    }
+    notlar.push(
+      this.koleksiyon.yarenler.some((sahip) => sahip.tur === birey.tur)
+        ? "Bu türden koleksiyonunda var"
+        : "Bu tür koleksiyonunda yok",
+    );
+    return {
+      ad: yaren.ad,
+      seviye: birey.seviye,
+      fark: yoldas ? seviyeFarkiYazisi(birey.seviye, yoldas.seviye) : "",
+      farkYonu: fark >= 2 ? 1 : fark <= -2 ? -1 : 0,
+      element: `${element.ad} (${element.tanim})`,
+      elementRengi: element.renk,
+      gucPuani: Math.round(deger.can / 4 + saldiri * 2 + savunma * 2 + deger.hiz),
+      can: `${Math.ceil(birey.can)} / ${deger.can}`,
+      degerler: `${Math.round(saldiri)} · ${Math.round(savunma)} · ${Math.round(deger.hiz)}`,
+      huy: `${MIZAC_ADI[tur.mizac]} · ${YASAM_ADI[tur.yasam ?? "kara"]}`,
+      gucler: turunGucleri(tur).map((guc, sira) => ({
+        ad: (sira === 0 ? yaren.gucAdi : guc.ad) + (guc.adet && guc.adet > 1 ? ` ×${guc.adet}` : ""),
+        guc: Math.round(guc.guc * gucCarpani(birey, sira) * carpan.saldiri),
+        not: guc.seviye !== undefined && guc.seviye > birey.seviye ? `Sv ${guc.seviye}'de öğrenir` : "",
+      })),
+      not: notlar.join(" · "),
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Alfa dönüşümü
+  // -------------------------------------------------------------------------
+
+  /** Dövüşteki alfa yarenleri dövüş biçimine sokar, dövüşten çıkanları küçük haline döndürür. */
+  private alfalariEsle(): void {
+    const dovus = this.dovus && !this.dovus.bitti ? this.dovus : null;
+    for (const yaren of [this.yoldas, ...this.destekler]) {
+      if (yaren?.tur.alfa) this.donustur(yaren, dovus !== null && dovus.ayaktakiler.includes(yaren));
+    }
+    const rakip = dovus?.rakip ?? null;
+    const onceki = this.donusenYabanil;
+    if (onceki && onceki !== rakip) {
+      // Dövüş yarıda kaldıysa yabanıl alfa küçülüp yoluna gider; bayıldıysa olduğu gibi kalır.
+      if (!onceki.baygin && this.yaban.yarenler.includes(onceki)) this.donustur(onceki, false);
+      this.donusenYabanil = null;
+    }
+    if (rakip?.tur.alfa && !rakip.baygin) {
+      this.donustur(rakip, true);
+      this.donusenYabanil = rakip;
+    }
+  }
+
+  private donustur(yaren: Yaren, acik: boolean): void {
+    const kucukAd = yarenAdi(yaren.birey);
+    if (!yaren.donustur(acik)) return;
+    const orta = yaren.govdeOrtasi;
+    const zemin = yaren.model.kok.position.y;
+    const renk = hexRenk(ELEMENTLER[yaren.tur.element].renk);
+    if (acik) {
+      patlama(this.sahne, orta.x, orta.y, orta.z, [1, 0.9, 0.5], 60, 1.8);
+      kivilcim(this.sahne, orta.x, orta.y, orta.z, renk, 50, 1.6);
+      halka(this.sahne, orta.x, zemin + 0.15, orta.z, renk, 2.2 + yaren.yaricap * 1.6, 0.6);
+      halka(this.sahne, orta.x, zemin + 0.15, orta.z, [1, 0.9, 0.5], 1.2 + yaren.yaricap, 0.4);
+      ses.evrim();
+      this.kamera.sars(0.3);
+      this.arayuz.parla("beyaz");
+      this.arayuz.bildir(`${kucukAd} dönüştü: ${yaren.ad}!`);
+    } else {
+      patlama(this.sahne, orta.x, orta.y, orta.z, renk, 24, 1);
+      ses.belirme();
+    }
   }
 
   /** Koleksiyon ve konuşma pencereleri açıkken basılan tuşlar. */
@@ -299,7 +451,7 @@ export class Macera {
     const goster = hedef !== null && hedef.etkin && hedef.buyukluk > 0.5;
     if (this.isaret.isEnabled() !== goster) this.isaret.setEnabled(goster);
     if (!goster || !hedef) return;
-    const tepe = hedef.model.kok.position.y + hedef.tur.gorunum.boy * hedef.olcek;
+    const tepe = hedef.model.kok.position.y + hedef.gorunum.boy * hedef.olcek;
     this.isaret.position.set(hedef.x, tepe + 0.42 + Math.sin(this.zaman * 4) * 0.06, hedef.z);
     this.isaret.rotation.y = this.zaman * 2.2;
   }
@@ -756,7 +908,7 @@ export class Macera {
 
   private hasarGoster(olay: HasarOlayi): void {
     const orta = olay.hedef.govdeOrtasi;
-    const nokta = this.ekranaCevir(orta.x, orta.y + olay.hedef.tur.gorunum.boy * 0.5, orta.z);
+    const nokta = this.ekranaCevir(orta.x, orta.y + olay.hedef.gorunum.boy * 0.5, orta.z);
     if (!nokta) return;
     if (olay.bize) this.arayuz.sayiGoster(nokta.x, nokta.y, `-${olay.miktar}`, "bize");
     else if (olay.carpan > 1) this.arayuz.sayiGoster(nokta.x, nokta.y, `${olay.miktar} etkili!`, "etkili");
@@ -1098,7 +1250,7 @@ export class Macera {
       const destek = koleksiyon.destekMi(birey.no);
       return {
         no: birey.no,
-        ad: yarenAdi(birey),
+        ad: tur.alfa ? `${yarenAdi(birey)} · Alfa` : yarenAdi(birey),
         seviye: birey.seviye,
         elementRengi: ELEMENTLER[tur.element].renk,
         canOrani: canOrani(birey),
@@ -1192,7 +1344,8 @@ export class Macera {
         oran: dovus && yoldasDovuste ? dovus.gucOrani(sira) : 1,
       }));
     this.arayuz.yoldasGoster({
-      ad: yarenAdi(birey),
+      // Dönüşmüş alfa, dövüş biçiminin adıyla görünür.
+      ad: this.yoldas?.birey === birey ? this.yoldas.ad : yarenAdi(birey),
       seviye: birey.seviye,
       elementRengi: ELEMENTLER[tur.element].renk,
       canOrani: birey.can / azami,
@@ -1234,4 +1387,10 @@ export class Macera {
           : `${mizac} · F — yoldaşını sal · Q — kristal at`,
     });
   }
+}
+
+/** "#rrggbb" rengini 0..1 aralığında üçlüye çevirir. */
+function hexRenk(hex: string): [number, number, number] {
+  const sayi = Number.parseInt(hex.slice(1), 16);
+  return [((sayi >> 16) & 255) / 255, ((sayi >> 8) & 255) / 255, (sayi & 255) / 255];
 }

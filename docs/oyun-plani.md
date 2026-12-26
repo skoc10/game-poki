@@ -345,6 +345,14 @@ Dış Yaban'ın yarenleri:
 
 Devlerin mizacı ayrıdır: sakin dururlar, saldırılınca karşılık verirler, canları %30'un altına inmeden kristali kırarlar ve tutulmaları zordur. Deniz yarenleri yakalanınca karada da dövüşür. Uçanlar dövüşürken ve yoldaşken alçaktan uçar.
 
+Sonradan eklenenler: gökte Ebrukanat (Filiz, dev) ve Ayazkuş (Ayaz, yırtıcı); açık denizde Adabağa (Kaya, dev) ve Suyılan (Dalga, yırtıcı).
+
+**Alfa yarenler.** Bıdık (Kaya, kara), Kabarcık (Dalga, deniz) ve Kıvılca (Fırtına, gök) yarım metreden küçüktür; onları ele veren tek şey alınlarındaki ışıyan yıldızdır. Dövüşe girdikleri anda dövüş biçimlerine dönüşürler (Dağkoç, Kabaran, Gökgürler): model tümüyle değişir, boyları beş altı katına çıkar, saldırıları ve savunmaları yaklaşık 1,4 katına yükselir. Dövüş bitince küçük hallerine dönerler. Yakalanabilirler; oyuncunun alfası da dövüşte dönüşür.
+
+**Seviye çeşitliliği.** Yaşam alanının seviye aralığı yalnızca çoğunluğu belirler: doğan yarenlerin yaklaşık %18'i yavrudur (2–4 seviye düşük), %20'si yaşlıdır (3–7 seviye yüksek).
+
+**Tabletle tarama.** `T` tableti açar; kamera omuz üstüne kayar, ekranın ortasında bir imleç belirir. İmlecin altındaki yarenin (130 m'ye kadar) seviyesi, yoldaşla seviye farkı, elementi, güç puanı, özellikleri, güçleri, alfa olup olmadığı ve türün koleksiyonda bulunup bulunmadığı gösterilir.
+
 Arazi ve bitki örtüsü şimdilik tek parça çizilir; harita daha da büyürse parça parça çizime geçilecek. Obalar ve arenalar henüz Dış Yaban'a yayılmadı.
 
 Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip, üç bölge ustası ve beş yol eğitmeni. Hepsinin kendi takımı ve tarzı vardır; çoğu turnuvada yeniden karşımıza çıkar.
@@ -391,6 +399,7 @@ Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip
 | `R` | Bineğe bin, bineğinden in |
 | `1`–`4`, `Boşluk`, `Z`, `Tab` | Dövüş komutları (bkz. 6.1); şu an `1` `2` `3` |
 | `G` / `B` | Destek yaren çağır / destekleri geri al |
+| `T` | Tabletle tara (eklendi) |
 | `M` | Harita |
 | `Esc` | Menü |
 

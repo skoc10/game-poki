@@ -20,6 +20,28 @@ describe("yaren türleri", () => {
     }
   });
 
+  it("alfa türlerin dövüş biçimi küçük halinden çok daha iridir ve eksiksiz tanımlıdır", () => {
+    const alfalar = TURLER.filter((kimlik) => YAREN_TURLERI[kimlik].alfa);
+    expect(alfalar.length).toBeGreaterThanOrEqual(3);
+    // Karada, denizde ve gökte birer alfa bulunur.
+    expect(new Set(alfalar.map((kimlik) => YAREN_TURLERI[kimlik].yasam ?? "kara")).size).toBe(3);
+    for (const kimlik of alfalar) {
+      const tur = YAREN_TURLERI[kimlik];
+      const alfa = tur.alfa!;
+      expect(tur.gorunum.boy, tur.ad).toBeLessThan(0.7);
+      expect(alfa.gorunum.boy, alfa.ad).toBeGreaterThan(tur.gorunum.boy * 3.5);
+      expect(alfa.saldiri).toBeGreaterThan(1.3);
+      expect(alfa.savunma).toBeGreaterThan(1.3);
+      expect(alfa.ad).not.toBe(tur.ad);
+      for (const parca of alfa.gorunum.parcalar) {
+        expect(alfa.gorunum.renkler[parca.renk], `${alfa.ad}: ${parca.renk}`).toBeDefined();
+        expect(alfa.gorunum.eklemler[parca.eklem ?? "govde"], `${alfa.ad}: ${parca.eklem}`).toBeDefined();
+      }
+      // Küçük halini ele veren ışıyan yıldız.
+      expect(tur.gorunum.parcalar.some((parca) => parca.renk === "alfa" && parca.isiyan)).toBe(true);
+    }
+  });
+
   it("uçan türlerin iki kanadı ve uçuş yüksekliği vardır", () => {
     const ucanlar = TURLER.filter((kimlik) => YAREN_TURLERI[kimlik].yasam === "hava");
     expect(ucanlar.length).toBeGreaterThanOrEqual(3);
