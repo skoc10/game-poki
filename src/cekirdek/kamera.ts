@@ -345,6 +345,8 @@ export class TakipKamerasi {
   }
 
   private zemin(arazi: Arazi, x: number, z: number): number {
-    return Math.max(arazi.yukseklik(x, z), SU_SEVIYESI);
+    const yukseklik = arazi.yukseklik(x, z);
+    // Açıkta dalganın tepesi kamerayı yutmasın.
+    return Math.max(yukseklik, SU_SEVIYESI + kistir(-yukseklik * 0.12, 0, 0.4));
   }
 }

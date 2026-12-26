@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bireyOlustur } from "./birey";
-import { danismanMetni, karsilastir, kazanmaOlasiligi, tahminEt } from "./karsilastirma";
+import { karsilastir, kazanmaOlasiligi, tahminEt } from "./karsilastirma";
 
 describe("danışmanın karşılaştırması", () => {
   it("seviye üstünlüğü kazanma şansını artırır", () => {
@@ -42,17 +42,5 @@ describe("danışmanın karşılaştırması", () => {
 
   it("tahmin sözleri olasılıkla sıralıdır", () => {
     expect([0.05, 0.3, 0.5, 0.7, 0.95].map(tahminEt)).toEqual(["zor", "riskli", "denk", "avantajli", "rahat"]);
-  });
-
-  it("sesli metin rakibin adını, güçlerini, şansı ve öneriyi söyler; işaret içermez", () => {
-    const yoldas = bireyOlustur(1, "korpul", 7);
-    const rakip = bireyOlustur(0, "bidik", 12);
-    const sonuc = karsilastir([yoldas], [yoldas], rakip);
-    const metin = danismanMetni(rakip, yoldas, sonuc);
-    expect(metin).toContain("12. seviye");
-    expect(metin).toContain("alfa");
-    expect(metin).toContain("Kazanma şansın yüzde");
-    expect(metin).toContain(sonuc.oneri.replace(/:/g, ","));
-    expect(metin).not.toContain("%");
   });
 });

@@ -1,5 +1,6 @@
 import { DefaultRenderingPipeline, Engine, Scene } from "@babylonjs/core";
 import type { Arayuz } from "../arayuz/arayuz";
+import { SU_SEVIYESI } from "../dunya/arazi";
 import { Dunya } from "../dunya/dunya";
 import type { ModelKutuphanesi } from "../dunya/modelKutuphanesi";
 import { MINDERLER, MINDER_YUKSEKLIGI, ODA } from "../dunya/ustaOcagiDuzeni";
@@ -8,10 +9,12 @@ import { Yaren } from "../varliklar/yaren";
 import { ELEMENTLER } from "../veri/elementler";
 import { BASLANGIC_YARENLERI } from "../veri/yarenler";
 import { Girdi } from "./girdi";
+import { CevreSesleri } from "./cevreSesleri";
 import { Macera } from "./macera";
 import { aciFarki, yumusatma } from "./matematik";
 import { OYUN_MESAFESI, TakipKamerasi } from "./kamera";
 import { ses } from "./ses";
+import { yarenSesi } from "./yarenSesi";
 import { akis } from "./zamanAkisi";
 
 /** Bir karede işlenecek en uzun süre; sekme arkada kalınca dev adımlar atılmasın. */
@@ -48,6 +51,7 @@ export class Oyun {
   /** Usta Ocağı'nda minderlerinde bekleyen başlangıç yarenleri. */
   readonly yarenler: Yaren[] = [];
 
+  private readonly cevreSesleri: CevreSesleri;
   private oynaniyor = false;
   private zaman = 0;
   /** Tanışma kartı açıkken kameranın gösterdiği yaren. */
@@ -65,6 +69,7 @@ export class Oyun {
     this.sahne = new Scene(this.motor);
     this.kamera = new TakipKamerasi(this.sahne);
     this.dunya = new Dunya(this.sahne, modeller);
+    this.cevreSesleri = new CevreSesleri(this.dunya.arazi);
     this.goruntuCilasi();
     this.egitmen = new Egitmen(this.sahne, this.dunya);
     this.girdi = new Girdi(tuval);
@@ -165,6 +170,7 @@ export class Oyun {
         niyetZ /= boy;
       }
       if (this.macera.binicilik.binek) this.macera.binicilik.sur(niyetX, niyetZ, this.girdi.kosuyorMu());
+      else if (this.macera.denizcilik.binili) this.macera.denizcilik.sur(niyetX, niyetZ, this.girdi.kosuyorMu());
       else this.egitmen.guncelle(dt, niyetX, niyetZ, this.girdi.kosuyorMu());
     } else {
       if (!this.oynaniyor) {
@@ -172,12 +178,13 @@ export class Oyun {
         this.kamera.sapma = ACILIS_SAPMASI + Math.sin(this.zaman * 0.16) * 0.3;
       }
       if (this.macera.binicilik.binek) this.macera.binicilik.sur(0, 0, false);
-      else this.egitmen.guncelle(dt, 0, 0, false);
+      else if (!this.macera.denizcilik.binili) this.egitmen.guncelle(dt, 0, 0, false);
     }
 
     // Sesler kameranın durduğu yerden duyulur.
     const kulak = this.kamera.kamera.position;
     ses.kulakKonumu(kulak.x, kulak.z, this.kamera.sapma);
+    this.cevreSesleri.guncelle(gercekDt, kulak, this.dunya.gokyuzu.durum.gece, this.macera.denizcilik.binili);
     this.macera.guncelle(dt, this.oynaniyor, gercekDt);
     for (const yaren of this.yarenler) yaren.guncelle(dt, this.egitmen);
     this.tanismaGuncelle();
@@ -202,7 +209,9 @@ export class Oyun {
     } else if (this.oynaniyor) {
       // Binekteyken kamera eğitmeni değil, bineği izler.
       const izlenen = this.macera.binicilik.binek?.model.kok.position ?? konum;
-      this.kamera.guncelle(gercekDt, izlenen.x, izlenen.y, izlenen.z, this.dunya.arazi);
+      // Salda ufuk sallanmasın diye kamera dalgayı değil, denizin düz yüzeyini izler.
+      const izlenenY = this.macera.denizcilik.binili ? SU_SEVIYESI + 0.3 : izlenen.y;
+      this.kamera.guncelle(gercekDt, izlenen.x, izlenenY, izlenen.z, this.dunya.arazi);
     } else {
       // Açılışta kamera odanın ortasına bakar; oda, soldaki kartın sağında
       // kalsın diye bakış noktası sola kaydırılır.
@@ -299,6 +308,7 @@ export class Oyun {
       this.girdi.kilitIste();
       this.ipucuGuncelle();
     };
+    yarenSesi.selamla(yaren);
     this.arayuz.yarenKartiAc(
       {
         ad: tur.ad,
@@ -314,6 +324,7 @@ export class Oyun {
           this.yarenler.splice(this.yarenler.indexOf(yaren), 1);
           yaren.takibeBasla(this.egitmen);
           this.arayuz.bildir(`${tur.ad} artık yoldaşın!`);
+          yarenSesi.seslen(yaren, "sevinc", 0.5);
           this.arayuz.gorevYaz(GOREV_YOLA_CIK);
           kapaninca();
         },

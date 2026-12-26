@@ -54,7 +54,6 @@ export interface DanismanBilgisi {
   guclu: readonly string[];
   zayif: readonly string[];
   oneri: string;
-  sesAcik: boolean;
 }
 
 /** Binekteyken gösterilen hız ve yükseklik. */
@@ -341,7 +340,6 @@ export class Arayuz {
       });
     bul("danisman-yonler").replaceChildren(...maddeler(bilgi.guclu, "arti"), ...maddeler(bilgi.zayif, "eksi"));
     bul("danisman-oneri").textContent = bilgi.oneri;
-    bul("danisman-ses").textContent = bilgi.sesAcik ? "yeniden dinle" : "sesli dinle";
   }
 
   /** Binekteyken hızı ve yüksekliği gösterir; null verilirse gizler. */
@@ -406,8 +404,8 @@ export class Arayuz {
   }
 
   /** Çantadaki eşya sayılarını yazar; null verilirse çantayı gizler. */
-  cantaGoster(icerik: { kristal: number; sifa: number; oz: number; yaren: number } | null): void {
-    const ozet = icerik ? `${icerik.kristal}/${icerik.sifa}/${icerik.oz}/${icerik.yaren}` : "";
+  cantaGoster(icerik: { kristal: number; sifa: number; oz: number; odun: number; yaren: number } | null): void {
+    const ozet = icerik ? `${icerik.kristal}/${icerik.sifa}/${icerik.oz}/${icerik.odun}/${icerik.yaren}` : "";
     if (ozet === this.sonCanta) return;
     this.sonCanta = ozet;
     this.canta.classList.toggle("gizli", icerik === null);
@@ -415,6 +413,8 @@ export class Arayuz {
     bul("canta-kristal").textContent = String(icerik.kristal);
     bul("canta-sifa").textContent = String(icerik.sifa);
     bul("canta-oz").textContent = String(icerik.oz);
+    bul("canta-odun").textContent = String(icerik.odun);
+    bul("canta-odun-kalemi").classList.toggle("gizli", icerik.odun === 0);
     bul("canta-yaren").textContent = String(icerik.yaren);
   }
 
@@ -433,6 +433,17 @@ export class Arayuz {
     eleman.classList.add("acik");
     window.clearTimeout(this.sinemaSayaci);
     this.sinemaSayaci = window.setTimeout(() => eleman.classList.remove("acik"), sure * 1000);
+  }
+
+  /** Yarenin söylediği adı, başının üstünde küçük bir konuşma balonunda gösterir. */
+  sozGoster(x: number, y: number, soz: string): void {
+    const eleman = document.createElement("span");
+    eleman.className = "soz";
+    eleman.textContent = soz;
+    eleman.style.left = `${x}px`;
+    eleman.style.top = `${y}px`;
+    this.sayilar.append(eleman);
+    window.setTimeout(() => eleman.remove(), 1500);
   }
 
   /** Ekranın verilen noktasında yükselip kaybolan bir sayı ya da kısa yazı gösterir. */

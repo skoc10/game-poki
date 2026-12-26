@@ -2,6 +2,7 @@ import { Vector3, type Scene } from "@babylonjs/core";
 import type { Arayuz } from "../arayuz/arayuz";
 import type { Dunya } from "../dunya/dunya";
 import { SU_SEVIYESI } from "../dunya/arazi";
+import { suIzi } from "../dunya/deniz";
 import { YAYA_SINIRI } from "../dunya/hareket";
 import { INIS_IRTIFASI, binekHizi } from "../kurallar/binek";
 import { ozellikler } from "../kurallar/birey";
@@ -11,6 +12,7 @@ import type { Yaren } from "../varliklar/yaren";
 import type { Girdi } from "./girdi";
 import type { TakipKamerasi } from "./kamera";
 import { ses } from "./ses";
+import { yarenSesi } from "./yarenSesi";
 
 /** Binmek için yarene en çok bu kadar uzak olunabilir (metre, gövdenin kenarına). */
 const BINME_MESAFESI = 14;
@@ -49,6 +51,7 @@ export class Binicilik {
     yaren.bin();
     this.kamera.binekAyarla({ yukseklik: yaren.boy * 0.75 + 0.8, uzaklik: 5.5 + yaren.boy * 1.1 + yaren.yaricap * 1.8 });
     ses.kukreme(yaren.boy, "meydan");
+    yarenSesi.seslen(yaren, "sevinc", 0.9);
     toz(this.sahne, yaren.x, yaren.model.kok.position.y, yaren.z, 16, 1.5);
     return true;
   }
@@ -80,6 +83,7 @@ export class Binicilik {
 
   private birak(): void {
     this.binek?.binektenIndir();
+    suIzi.hiz = 0;
     this.binek = null;
     this.iniyor = false;
     this.egitmen.kalk();
@@ -130,6 +134,8 @@ export class Binicilik {
     const havada = binek.tur.yasam === "hava";
     this.kamera.hizOrani = oran;
     ses.ruzgar(oran * (havada ? 1 : 0.45));
+    const suda = !havada && this.dunya.arazi.suDerinligi(binek.x, binek.z) > 0.6;
+    Object.assign(suIzi, { x: binek.x, z: binek.z, yon: binek.yon, hiz: suda ? oran : 0, en: binek.yaricap });
 
     // Dev adımları toprağı sarsar, kanatlar havayı döver, yüzen yaren suyu yarar.
     this.adimSayaci -= dt * (0.35 + oran);

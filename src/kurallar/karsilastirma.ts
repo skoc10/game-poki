@@ -172,25 +172,3 @@ export function karsilastir(
   else oneri = iliski === "guclu" ? "Güçlerine yüklen, element sende" : "Dövüşebilirsin; güçlerini sırayla kullan";
   return { olasilik, tahmin, guclu: guclu.slice(0, 3), zayif: zayif.slice(0, 3), oneri, uygunYaren };
 }
-
-/** Tabletin sesli okuyacağı metin: kim, ne kadar güçlü, neye dikkat etmeli. */
-export function danismanMetni(rakip: YarenBireyi, yoldas: YarenBireyi, sonuc: Karsilastirma): string {
-  const tur = YAREN_TURLERI[rakip.tur];
-  const element = ELEMENTLER[tur.element];
-  const gucler = turunGucleri(tur)
-    .slice(0, bilinenGucSayisi(rakip.seviye))
-    .map((guc) => guc.ad);
-  const sonGuc = gucler.pop()!;
-  const cumleler = [
-    `${yarenAdi(rakip)}. ${rakip.seviye}. seviye, ${element.ad} elementi, yani ${element.tanim}.`,
-    gucler.length > 0 ? `Güçleri: ${gucler.join(", ")} ve ${sonGuc}.` : `Gücü: ${sonGuc}.`,
-  ];
-  if (tur.alfa) cumleler.push(`Dikkat, bu bir alfa. Dövüşte ${tur.alfa.ad} biçimine dönüşür.`);
-  // Yüzde işareti seslendirmede doğru okunsun diye yazıyla söylenir.
-  const soyle = (metin: string): string => metin.replace(/%(\d+)/g, "yüzde $1").replace(/:/g, ",");
-  const ad = yarenAdi(yoldas);
-  if (sonuc.guclu[0]) cumleler.push(`${ad} için güçlü yön: ${soyle(sonuc.guclu[0])}.`);
-  if (sonuc.zayif[0]) cumleler.push(`Zayıf yön: ${soyle(sonuc.zayif[0])}.`);
-  cumleler.push(`Kazanma şansın yüzde ${Math.round(sonuc.olasilik * 100)}. ${sonuc.oneri}.`);
-  return cumleler.join(" ");
-}

@@ -257,6 +257,38 @@ export class Egitmen {
     this.elHareketi(dt);
   }
 
+  /**
+   * Salın kıçında ayakta durur; `guncelle` yerine her karede çağrılır.
+   * @param yer Ayaklarının bastığı nokta.
+   * @param kurekFazi Kürek çekişinin fazı (radyan).
+   * @param yelken Yelkenin açıklığı (0–1); açıkken kürek dümen olur.
+   */
+  dumende(yer: Vector3, yon: number, burun: number, yalpa: number, kurekFazi: number, yelken: number, dt: number): void {
+    this.zaman += dt;
+    this.x = yer.x;
+    this.z = yer.z;
+    this.yon = yon;
+    this.hiz = 0;
+    const { kok, govde, solBacak, sagBacak, solKol, sagKol, atkiUcu } = this.model;
+    kok.position.copyFrom(yer);
+    // Güverte yatarken ayakta kalmak için gövdesini biraz ters yöne verir.
+    kok.rotation.set(-burun * 0.55, yon, yalpa * 0.55);
+    const t = yumusatma(9, dt);
+    const cekis = Math.sin(kurekFazi) * (1 - yelken);
+    solBacak.rotation.x += (-0.14 - solBacak.rotation.x) * t;
+    sagBacak.rotation.x += (0.16 - sagBacak.rotation.x) * t;
+    solBacak.rotation.z += (-0.12 - solBacak.rotation.z) * t;
+    sagBacak.rotation.z += (0.12 - sagBacak.rotation.z) * t;
+    solKol.rotation.x += (-1.05 + cekis * 0.4 - solKol.rotation.x) * t;
+    solKol.rotation.z += (0.55 - solKol.rotation.z) * t;
+    sagKol.rotation.x += (-0.8 + cekis * 0.5 - sagKol.rotation.x) * t;
+    sagKol.rotation.z += (0.3 - sagKol.rotation.z) * t;
+    govde.rotation.x += (0.06 + cekis * 0.14 - govde.rotation.x) * t;
+    govde.position.y = Math.sin(this.zaman * 1.7) * 0.006;
+    atkiUcu.rotation.x += (0.55 + yelken * 0.6 + Math.sin(this.zaman * 6) * 0.15 - atkiUcu.rotation.x) * t;
+    this.elHareketi(dt);
+  }
+
   /** Binekten indi: yeniden ayakları üstünde durur. */
   kalk(): void {
     const { kok, govde, solBacak, sagBacak } = this.model;
