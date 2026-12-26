@@ -28,6 +28,11 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 - **Tabletle tarama (`T`):** ekranın ortasındaki imleci bir yarenin üstüne getirince tablet onun seviyesini, yoldaşınla seviye farkını, elementini, güç puanını, can/saldırı/savunma/hız değerlerini ve güçlerini gösterir.
 - **Yeni iri türler:** gökte Ebrukanat (dev pervane) ve Ayazkuş (buz kanatlı yırtıcı); açık denizde Adabağa (sırtında ada taşıyan dev kaplumbağa) ve Suyılan.
 - **Alfa yarenler:** Bıdık (kara), Kabarcık (deniz) ve Kıvılca (gök) avuç içi kadardır; alınlarında küçük bir yıldız parlar. Dövüşe girince bambaşka, dev bir biçime dönüşürler (Dağkoç, Kabaran, Gökgürler), dövüş bitince küçülürler. Yakalanıp koleksiyona katılabilirler; seninkiler de dövüşte dönüşür.
+- **Ayrıntılı dövüş:** her yaren bedenine uyan hamlelerle vurur (pençe, ısırık, kuyruk, tekme, ezme, dalış) ve kimi zaman sıyrılır. Ağır güçlerin her birinin kendi sahnesi vardır: alev soluğu, buz dikitleri, sarmaşık baskını, yıldırım, dev dalga, yer yarığı. Büyük güç toplanırken, yola çıkarken ve çarparken kamera kendi açısını seçer, zaman ağırlaşır; `V` bu sahneleri kısaltır.
+- **Binme (`R`):** dev yarenlerin, iri uçanların ve Dalgeyik ile Kılıçay'ın sırtına binilir. Karada koşulur, denizde yüzülür, gökte `Boşluk` ile yükselip `X` ile alçalınır. İnmek için yere yakın ve basılacak bir yer olmalıdır.
+- **Tabletin danışmanı:** bir yabanıl yarene yaklaşınca onun elementini ve güçlerini söyler, yareninle karşılaştırır, artıları ve eksileri, yüzde olarak kazanma şansını ve ne yapman gerektiğini sesli anlatır. Tahmin, kurallara dayalı bir hesaptır ve gerçek dövüş benzetimleriyle sınanır; bir yapay zekâ hizmetine bağlanmaz. Ses, aygıtta yüklü Türkçe konuşma sesidir; yoksa danışman yalnızca yazıyla anlatır.
+- **Dört uzak ada:** Köz Adası (yanardağ), Kırağı Adası (kar), Koru Adası (orman) ve Boran Kayalıkları. Uçarak ya da yüzerek gidilir.
+- **Yedi yeni yaren:** Lavhan, Közanka, Kırmamut, Gökbal (devler), Dalgeyik ve Kılıçay (binilen sürüler), Pırtık (alfa; Ayazejder'e dönüşür). İlk Dalgeyik sürüsü Çayırova'dadır.
 
 Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).
 
@@ -72,6 +77,10 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 | `Tab` | Sıradaki yareni çağır |
 | `H` | Yoldaşa şifa meyvesi ver |
 | `T` | Tableti aç/kapat; imlecin altındaki yareni tara |
+| `R` | Yoldaşına bin, ondan in |
+| `Boşluk` / `X` | Uçarken yüksel / alçal |
+| `Y` / `M` | Danışmanı yeniden dinle / sesini aç, kapat |
+| `V` | Dövüş sahneleri: tam ya da kısa |
 | `C` | Koleksiyon; yoldaş seç, desteğe çağır, güçleri Güç Özü ile geliştir |
 | Fare | Kamerayı çevir (ekrana tıklayınca fare oyuna kilitlenir) |
 | Tekerlek | Yaklaş, uzaklaş |
@@ -82,10 +91,10 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 
 ```
 src/
-  cekirdek/    oyun döngüsü, macera akışı (hedef, dövüş, yakalama, arena), girdi, kamera, matematik
+  cekirdek/    oyun döngüsü, macera akışı (hedef, dövüş, yakalama, arena), girdi, kamera, dövüş sahneleri, binicilik, danışman, matematik
   dunya/       arazi, çarpışma, hareket kuralları, bitki ve süs yerleşimi, ev ve arena düzeni, model yükleme, Usta Ocağı
   varliklar/   eğitmen, yaren ve yaren modeli üreticisi, yabanıl yaren sürüleri, obaların ve arenaların kişileri
-  savas/       bire bir dövüş, imza gücü mermileri, Yuva Kristali atışı, parçacık efektleri
+  savas/       dövüş, güç mermileri ve büyük güçler, Yuva Kristali atışı, parçacık ve element efektleri
   veri/        elementler, yaren türleri (görünümleri dahil), yaşam alanları, obalar ve arenalar, çevre modeli kataloğu
   kurallar/    görüntüden bağımsız oyun kuralları: element çarkı, seviye ve deneyim, hasar, yakalama, koleksiyon, sürü, arena
   arayuz/      açılış ekranı, görev satırı, yoldaş ve hedef panelleri, koleksiyon ve konuşma pencereleri

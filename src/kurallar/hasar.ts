@@ -2,6 +2,8 @@ import { kistir } from "../cekirdek/matematik";
 
 /** Komutsuz yapılan temel vuruşun güç değeri. */
 export const TEMEL_VURUS_GUCU = 4;
+/** Güç değeri bunun üstünde olanlar büyük güçtür: uzun toplanır, kendi sahnesiyle gösterilir. */
+export const BUYUK_GUC_ESIGI = 20;
 
 export interface HasarGirdisi {
   /** Vuruşun ya da gücün değeri. */
@@ -31,4 +33,9 @@ export function vurusAraligi(hiz: number): number {
 /** Dövüşte koşma hızı (metre/saniye). */
 export function dovusHizi(hiz: number): number {
   return 3 + hiz * 0.25;
+}
+
+/** Hedefin temel vuruştan sıyrılma olasılığı; hızlı yaren yavaşın vuruşundan daha kolay kaçar. */
+export function siyrilmaOlasiligi(hedefHizi: number, saldiranHizi: number): number {
+  return kistir(0.07 + (hedefHizi - saldiranHizi) * 0.012, 0.03, 0.2);
 }

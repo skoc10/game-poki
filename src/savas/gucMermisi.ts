@@ -4,10 +4,28 @@ import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import type { Yaren } from "../varliklar/yaren";
 import type { GucEfekti } from "../veri/yarenler";
-import { izBirak, patlama } from "./efektler";
+import { duman, isikYak, izBirak, kivilcim, patlama, savrulan } from "./efektler";
+import { ELEMENT_ISIGI } from "./elementEfektleri";
 
-/** Merminin hızı (metre/saniye). */
-const HIZ = 13;
+/** Yola çıkan gücün Dövüş'e görünen yüzü: nereden nereye gittiği, varıp varmadığı. */
+export interface GucYolu {
+  readonly atan: Yaren;
+  readonly hedef: Yaren;
+  /** Hedefe ulaştı mı; hasar o anda verilir. */
+  readonly vardi: boolean;
+  /** Hedefe varamadan söndü mü. */
+  readonly sondu: boolean;
+  /** Gücün o anki yeri; kamera izler. */
+  readonly konum: { x: number; y: number; z: number };
+  guncelle(dt: number): void;
+  kaldir(): void;
+}
+
+/** Merminin çıkış ve en yüksek hızı (metre/saniye). */
+const CIKIS_HIZI = 9;
+const HIZ = 17;
+/** Element izinin püskürme aralığı (saniye). */
+const IZ_ARALIGI = 0.05;
 /** Hedefe varamayan mermi bu kadar sonra söner (saniye). */
 const AZAMI_OMUR = 3;
 /** Çarkın yarıçapı (metre). */
@@ -75,7 +93,7 @@ function cisimOlustur(sahne: Scene, efekt: GucEfekti): { kok: TransformNode; don
 }
 
 /** Hedefine doğru giden imza gücü. Hedefe varınca `vardi` true olur. */
-export class GucMermisi {
+export class GucMermisi implements GucYolu {
   vardi = false;
   /** Hedefe varamadan söndü mü. */
   sondu = false;
@@ -84,6 +102,8 @@ export class GucMermisi {
   private readonly donen: TransformNode;
   private readonly iz: ParticleSystem;
   private omur = 0;
+  private izSayaci = 0;
+  private readonly boyut: number;
 
   constructor(
     private readonly sahne: Scene,
@@ -102,8 +122,32 @@ export class GucMermisi {
     this.kok.position.set(cikis.x + Math.sin(atan.yon) * ileri, cikis.y, cikis.z + Math.cos(atan.yon) * ileri);
     this.kok.rotation.y = atan.yon;
     // Evrilmiş yarenin gücü daha iri görünür.
-    this.kok.scaling.setAll(boyut ?? 0.4 + atan.gucCarpani * 0.6);
+    this.boyut = boyut ?? 0.4 + atan.gucCarpani * 0.6;
+    this.kok.scaling.setAll(this.boyut);
     this.iz = izBirak(sahne, cisim.aglar[0]!, efekt.iz);
+  }
+
+  get konum(): { x: number; y: number; z: number } {
+    return this.kok.position;
+  }
+
+  /** Elementin arkada bıraktığı iz: ateşin dumanı, buzun buğusu, suyun damlası. */
+  private elementIzi(dt: number): void {
+    this.izSayaci -= dt;
+    if (this.izSayaci > 0) return;
+    this.izSayaci = IZ_ARALIGI;
+    const { x, y, z } = this.kok.position;
+    const boy = this.boyut;
+    const element = this.atan.tur.element;
+    isikYak(this.sahne, x, y, z, ELEMENT_ISIGI[element], 1.3 * Math.min(1.6, boy), 0.25);
+    if (element === "kor") {
+      kivilcim(this.sahne, x, y, z, [1, 0.6, 0.15], 3, 0.35 * boy);
+      duman(this.sahne, x, y, z, [0.2, 0.17, 0.16], 1, 0.5 * boy, 0.7);
+    } else if (element === "ayaz") duman(this.sahne, x, y, z, [0.86, 0.96, 1], 1, 0.55 * boy, 0.6);
+    else if (element === "dalga") savrulan(this.sahne, x, y, z, [0.65, 0.88, 1], 3, 0.6 * boy, 9);
+    else if (element === "filiz") savrulan(this.sahne, x, y, z, [0.55, 0.82, 0.32], 2, 0.7 * boy, 1.2);
+    else if (element === "firtina") kivilcim(this.sahne, x, y, z, [0.9, 0.85, 1], 4, 0.45 * boy);
+    else duman(this.sahne, x, y, z, [0.7, 0.62, 0.5], 1, 0.5 * boy, 0.6);
   }
 
   guncelle(dt: number): void {
@@ -126,14 +170,17 @@ export class GucMermisi {
       return;
     }
 
-    const adim = Math.min(yatay, HIZ * dt);
+    // Güç yolda hızlanır; son metrelerde en hızlısıdır.
+    const hiz = Math.min(HIZ, CIKIS_HIZI + this.omur * 16);
+    const adim = Math.min(yatay, hiz * dt);
+    this.elementIzi(dt);
     konum.x += (dx / yatay) * adim;
     konum.z += (dz / yatay) * adim;
     // Çark yerde yuvarlanır; öbürleri hedefin gövdesine doğru süzülür.
     konum.y = yerde ? this.zemin(konum.x, konum.z) + CARK_YARICAPI : konum.y + (hedefY - konum.y) * Math.min(1, (adim / yatay) * 1.5);
     this.kok.rotation.y = Math.atan2(dx, dz);
 
-    if (this.efekt.bicim === "cark") this.donen.rotation.x += dt * (HIZ / CARK_YARICAPI);
+    if (this.efekt.bicim === "cark") this.donen.rotation.x += dt * (hiz / CARK_YARICAPI);
     else if (this.efekt.bicim === "top") this.donen.rotation.x += dt * 9;
     else if (this.efekt.bicim === "hilal") this.donen.rotation.y += dt * 16;
     else this.donen.rotation.z += dt * 12;

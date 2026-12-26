@@ -164,16 +164,21 @@ export class Oyun {
         niyetX /= boy;
         niyetZ /= boy;
       }
-      this.egitmen.guncelle(dt, niyetX, niyetZ, this.girdi.kosuyorMu());
+      if (this.macera.binicilik.binek) this.macera.binicilik.sur(niyetX, niyetZ, this.girdi.kosuyorMu());
+      else this.egitmen.guncelle(dt, niyetX, niyetZ, this.girdi.kosuyorMu());
     } else {
       if (!this.oynaniyor) {
         // Açılış ekranında kamera odanın önünde ağır ağır salınır.
         this.kamera.sapma = ACILIS_SAPMASI + Math.sin(this.zaman * 0.16) * 0.3;
       }
-      this.egitmen.guncelle(dt, 0, 0, false);
+      if (this.macera.binicilik.binek) this.macera.binicilik.sur(0, 0, false);
+      else this.egitmen.guncelle(dt, 0, 0, false);
     }
 
-    this.macera.guncelle(dt, this.oynaniyor);
+    // Sesler kameranın durduğu yerden duyulur.
+    const kulak = this.kamera.kamera.position;
+    ses.kulakKonumu(kulak.x, kulak.z, this.kamera.sapma);
+    this.macera.guncelle(dt, this.oynaniyor, gercekDt);
     for (const yaren of this.yarenler) yaren.guncelle(dt, this.egitmen);
     this.tanismaGuncelle();
 
@@ -195,7 +200,9 @@ export class Oyun {
         this.dunya.arazi,
       );
     } else if (this.oynaniyor) {
-      this.kamera.guncelle(gercekDt, konum.x, konum.y, konum.z, this.dunya.arazi);
+      // Binekteyken kamera eğitmeni değil, bineği izler.
+      const izlenen = this.macera.binicilik.binek?.model.kok.position ?? konum;
+      this.kamera.guncelle(gercekDt, izlenen.x, izlenen.y, izlenen.z, this.dunya.arazi);
     } else {
       // Açılışta kamera odanın ortasına bakar; oda, soldaki kartın sağında
       // kalsın diye bakış noktası sola kaydırılır.

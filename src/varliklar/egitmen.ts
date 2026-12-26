@@ -214,6 +214,58 @@ export class Egitmen {
     this.hareket = { tur: "firlatma", gecen: 0 };
   }
 
+  /** Eğitmeni verilen yere koyar; hızı sıfırlanır. */
+  isinla(x: number, z: number): void {
+    this.x = x;
+    this.z = z;
+    this.hizX = 0;
+    this.hizZ = 0;
+    this.hiz = 0;
+    this.model.kok.position.set(x, this.zeminYuksekligi(), z);
+  }
+
+  /**
+   * Yarenin sırtında oturur; `guncelle` yerine her karede çağrılır.
+   * @param yer Oturduğu nokta (dünya konumu).
+   * @param burun Bineğin öne arkaya eğimi, @param yalpa yana yatışı (radyan).
+   * @param hizOrani Bineğin hızı (0–1); eğitmen hızlandıkça öne eğilir.
+   */
+  otur(yer: Vector3, yon: number, burun: number, yalpa: number, hizOrani: number, dt: number): void {
+    this.zaman += dt;
+    this.x = yer.x;
+    this.z = yer.z;
+    this.yon = yon;
+    this.hiz = 0;
+    const { kok, govde, solBacak, sagBacak, solKol, sagKol, atkiUcu } = this.model;
+    // Kalça oturulan noktaya gelsin diye gövde bacak boyu kadar aşağı iner.
+    kok.position.set(yer.x, yer.y - 0.66, yer.z);
+    kok.rotation.set(-burun, yon, yalpa);
+    const t = yumusatma(9, dt);
+    const sars = Math.sin(this.zaman * 9) * 0.03 * hizOrani;
+    const kur = (dugum: TransformNode, x: number, z: number): void => {
+      dugum.rotation.x += (x - dugum.rotation.x) * t;
+      dugum.rotation.z += (z - dugum.rotation.z) * t;
+    };
+    // Bacaklar iki yana açılıp öne kıvrılır, eller eyeri tutar.
+    kur(solBacak, -1.05, -0.62);
+    kur(sagBacak, -1.05, 0.62);
+    kur(solKol, -0.95 - hizOrani * 0.35 + sars, 0.12);
+    kur(sagKol, -0.95 - hizOrani * 0.35 - sars, -0.12);
+    kur(govde, 0.1 + hizOrani * 0.38, 0);
+    govde.position.y = sars;
+    atkiUcu.rotation.x += (0.4 + hizOrani * 1.25 + Math.sin(this.zaman * 13) * 0.14 * hizOrani - atkiUcu.rotation.x) * t;
+    this.elHareketi(dt);
+  }
+
+  /** Binekten indi: yeniden ayakları üstünde durur. */
+  kalk(): void {
+    const { kok, govde, solBacak, sagBacak } = this.model;
+    kok.rotation.set(0, this.yon, 0);
+    govde.rotation.set(0, 0, 0);
+    solBacak.rotation.z = 0;
+    sagBacak.rotation.z = 0;
+  }
+
   /**
    * Eğitmeni bir kare ilerletir.
    * @param niyetX İstenen hareket yönünün X bileşeni (dünya ekseninde, boyu en fazla 1).
@@ -295,7 +347,15 @@ export class Egitmen {
     govde.position.y = ziplama + (hareketli ? 0 : nefes * 0.006);
     govde.rotation.x += (oran * 0.2 - govde.rotation.x) * yumusatma(8, dt);
 
-    // El hareketi yürüyüşün kol salınımının üstüne biner.
+    this.elHareketi(dt);
+
+    const hedefAtki = 0.22 + oran * 1.0 + Math.sin(this.zaman * 5.5) * (0.04 + oran * 0.1);
+    atkiUcu.rotation.x += (hedefAtki - atkiUcu.rotation.x) * yumusatma(9, dt);
+  }
+
+  /** Hedef gösterme ve fırlatma: yürüyüşün ya da oturuşun kol duruşunun üstüne biner. */
+  private elHareketi(dt: number): void {
+    const { sagKol } = this.model;
     const hareket = this.hareket;
     if (hareket) {
       hareket.gecen += dt;
@@ -317,8 +377,5 @@ export class Egitmen {
         sagKol.rotation.x = sagKol.rotation.x * (1 - agirlik) - aci * agirlik;
       }
     }
-
-    const hedefAtki = 0.22 + oran * 1.0 + Math.sin(this.zaman * 5.5) * (0.04 + oran * 0.1);
-    atkiUcu.rotation.x += (hedefAtki - atkiUcu.rotation.x) * yumusatma(9, dt);
   }
 }

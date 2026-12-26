@@ -5,10 +5,12 @@ import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { EngelIzgarasi } from "../dunya/carpisma";
 import { HAVA_SINIRI, KARA_SINIRI, SU_SINIRI, hareketCozumle, type HareketSiniri } from "../dunya/hareket";
-import { bireyOlustur, gucCarpani, type YarenBireyi } from "../kurallar/birey";
+import { bireyOlustur, canOrani, gucCarpani, ozellikler, type YarenBireyi } from "../kurallar/birey";
 import { bilinenGucSayisi, turunGucleri } from "../veri/gucler";
 import { IzTakibi } from "../kurallar/izTakibi";
+import { AZAMI_IRTIFA, binekHizi, binilebilirMi } from "../kurallar/binek";
 import type { GucTanimi, YarenGorunumu, YarenTuru } from "../veri/yarenler";
+import { onUzanim } from "./uzanim";
 import { YarenModeli } from "./yarenModeli";
 
 /**
@@ -16,8 +18,9 @@ import { YarenModeli } from "./yarenModeli";
  * - iniyor: minderden yere atlar.
  * - takip: liderin izini sürer.
  * - serbest: nereye gideceğini dışarıdan alır (yabanıl dolaşma, dövüş).
+ * - binek: sırtındaki eğitmen onu sürer.
  */
-export type YarenDurumu = "bekliyor" | "iniyor" | "takip" | "serbest";
+export type YarenDurumu = "bekliyor" | "iniyor" | "takip" | "serbest" | "binek";
 
 /** Yareni kurarken verilebilecek ek bilgiler. */
 export interface YarenSecenekleri {
@@ -58,6 +61,13 @@ const BOS_ENGELLER = new EngelIzgarasi();
 const ENGEL_USTU = 2.4;
 /** Uçan yarenin dövüşürken ve eğitmenini izlerken yerden yüksekliği (metre). */
 const ALCAK_UCUS = 0.55;
+/** Binekken bu yüksekliğin üstünde ağaçlara takılmaz (metre). */
+const BINEK_ENGEL_USTU = 7;
+/** Uçan bineğin yükselip alçalma hızı (metre/saniye). */
+const DIKEY_HIZ = 8;
+/** Sıçrayan ya da savrulan yareni yere çeken ivme (metre/saniye²). */
+const HAVA_SURTUNMESI = 3.2;
+const YERCEKIMI = 17;
 /** Alfa yarenin biçim değiştirirken büyüyerek belirme süresi (saniye). */
 const DONUSUM_SURESI = 0.6;
 
@@ -78,6 +88,15 @@ export class Yaren {
   alcakUcus = false;
   /** Yerden o anki yüksekliği (metre); yalnızca uçan türlerde sıfırdan büyüktür. */
   irtifa = 0;
+  /** Darbeyle ya da sıçrayarak yerden kesildiği yükseklik (metre) ve dikey hızı. */
+  private savrulma = 0;
+  private dikeyHiz = 0;
+  /** Bu karede yere indiyse çarpma hızı; değilse 0. */
+  inisHizi = 0;
+  /** Binekken eğitmenin istediği yön, hız ve dikey hareket. */
+  private surus = { x: 0, z: 0, hizli: false, dikey: 0 };
+  /** Uçan bineğin çıkmak istediği yükseklik (metre). */
+  private binekIrtifasi = ALCAK_UCUS;
   /** Arazide nereye kadar gidebildiği: karada yürüyen, yüzen ya da uçan. */
   private readonly sinir: HareketSiniri;
   /** Bu yarenin türünün ölçüsüne göre boyu; sürüdekiler birbirinden biraz farklıdır. */
@@ -247,6 +266,68 @@ export class Yaren {
     return this.gorunum.yaricap * this.olcek;
   }
 
+  /** Altındaki zeminden ya da sudan ne kadar yüksekte uçtuğu (metre). */
+  get irtifaYuksekligi(): number {
+    return this.irtifa;
+  }
+
+  /** Gövdesinin ortasından burnuna uzaklık (metre); yakın dövüşte karşı karşıya duruş buna göredir. */
+  get onUzanim(): number {
+    return onUzanim(this.gorunum) * this.olcek;
+  }
+
+  /** O anki boyu (metre). */
+  get boy(): number {
+    return this.gorunum.boy * this.olcek;
+  }
+
+  /** Eğitmen sırtına binebilir mi. */
+  get binilebilir(): boolean {
+    return binilebilirMi(this.tur, this.olcek);
+  }
+
+  /** Eğitmen sırtına bindi: artık onu izlemez, `sur` ile yönetilir. */
+  bin(): void {
+    this.durum = "binek";
+    this.inis = null;
+    this.yukseklik = 0;
+    this.niyet = null;
+    this.bakis = null;
+    this.binekIrtifasi = this.tur.yasam === "hava" ? 2.2 : 0;
+    this.surus = { x: 0, z: 0, hizli: false, dikey: 0 };
+    this.model.binekli = true;
+  }
+
+  /** Eğitmen indi: yaren yeniden peşine takılır. */
+  binektenIndir(): void {
+    if (this.durum !== "binek") return;
+    this.model.binekli = false;
+    this.model.yalpa = 0;
+    this.model.burun = 0;
+    this.takibeDon();
+  }
+
+  /**
+   * Bineği sürer; her karede çağrılır.
+   * @param x İstenen yönün X bileşeni (dünya ekseninde, boyu en fazla 1).
+   * @param dikey Uçan binekte 1 yüksel, -1 alçal.
+   */
+  sur(x: number, z: number, hizli: boolean, dikey: number): void {
+    this.surus = { x, z, hizli, dikey };
+  }
+
+  /** Yareni yukarı fırlatır: darbeyle havalanma ya da sıçrama (metre/saniye). İri yaren az kalkar. */
+  sicra(hiz: number): void {
+    if (hiz > this.dikeyHiz) this.dikeyHiz = hiz;
+  }
+
+  /** Yareni engellere uyarak biraz yana iter; dövüşte iç içe geçmesinler diye. */
+  kay(dx: number, dz: number): void {
+    const varilan = hareketCozumle(this.dunya.arazi, this.engeller, this.x, this.z, this.x + dx, this.z + dz, this.yaricap, this.sinir);
+    this.x = varilan.x;
+    this.z = varilan.z;
+  }
+
   /** Gövdesinin ortası; güçler ve kristal buraya nişan alır. */
   get govdeOrtasi(): { x: number; y: number; z: number } {
     return { x: this.x, y: this.model.kok.position.y + this.gorunum.boy * this.olcek * 0.5, z: this.z };
@@ -362,21 +443,41 @@ export class Yaren {
     } else if (this.durum === "takip") this.takipEt(dt, lider);
     else if (this.durum === "iniyor") this.minderdenIn(dt, lider);
     else if (this.durum === "serbest") this.serbestYuru(dt);
+    else if (this.durum === "binek") this.binekYuru(dt);
     else this.bekle(dt, lider);
 
     const kok = this.model.kok;
     kok.position.x = this.x;
     kok.position.z = this.z;
     // Uçan yaren havalanır ve iner; yabanda yüksekten, eğitmeninin yanında ve dövüşte alçaktan uçar.
-    if (this.tur.yasam === "hava") {
+    if (this.durum === "binek") {
+      this.irtifa += (this.binekIrtifasi - this.irtifa) * yumusatma(3.5, dt);
+      this.model.ucuyor = this.tur.yasam === "hava" && this.irtifa > 0.4;
+    } else if (this.tur.yasam === "hava") {
       const havada = !this.baygin && (this.durum === "serbest" || this.durum === "takip");
       const yuksekten = this.durum === "serbest" && !this.alcakUcus;
       const hedefIrtifa = havada ? (yuksekten ? (this.tur.ucus ?? 3) : ALCAK_UCUS) : 0;
       this.irtifa += (hedefIrtifa - this.irtifa) * yumusatma(this.baygin ? 5 : 1.8, dt);
       this.model.ucuyor = this.irtifa > 0.2;
     }
+    // Havaya savrulan yaren yayını çizip yere çarpar.
+    this.inisHizi = 0;
+    const oncekiSavrulma = this.savrulma;
+    if (this.dikeyHiz !== 0 || this.savrulma > 0) {
+      this.dikeyHiz -= YERCEKIMI * dt;
+      this.savrulma += this.dikeyHiz * dt;
+      if (this.savrulma <= 0) {
+        this.inisHizi = -this.dikeyHiz;
+        this.savrulma = 0;
+        this.dikeyHiz = 0;
+      }
+    }
     const hedefY = this.zemin() + this.yukseklik + this.irtifa;
-    kok.position.y += (hedefY - kok.position.y) * (this.durum === "iniyor" ? 1 : yumusatma(22, dt));
+    const taban = kok.position.y - oncekiSavrulma;
+    // Uçan binek araziyi yumuşak izler; tepeler sarsmaz.
+    const oturma = this.durum === "iniyor" ? 1 : yumusatma(this.durum === "binek" && this.irtifa > 2 ? 5 : 22, dt);
+    kok.position.y = taban + (hedefY - taban) * oturma + this.savrulma;
+    this.model.yorgunluk = this.baygin ? 0 : kistir((0.4 - canOrani(this.birey)) / 0.35, 0, 1);
     kok.rotation.y = this.yon;
     this.model.canlandir(dt, this.hiz);
   }
@@ -391,7 +492,7 @@ export class Yaren {
 
   /** Yarenin takılabileceği engeller; yüksekten uçan hiçbirine takılmaz. */
   private get engeller(): EngelIzgarasi {
-    return this.irtifa > ENGEL_USTU ? BOS_ENGELLER : this.dunya.engeller;
+    return this.irtifa > (this.durum === "binek" ? BINEK_ENGEL_USTU : ENGEL_USTU) ? BOS_ENGELLER : this.dunya.engeller;
   }
 
   /** Lidere doğru olan yön açısı. */
@@ -429,7 +530,9 @@ export class Yaren {
         hedefHiz = Math.min(niyet.hiz, uzaklik * 5);
       }
     }
-    const ivme = yumusatma(hedefHiz > 0 ? 9 : 13, dt);
+    // Ayağı yerden kesilen yaren havada yön değiştiremez; darbenin hızıyla savrulmayı sürdürür.
+    const ucuyor = this.savrulma > 0.02 || this.dikeyHiz > 0;
+    const ivme = yumusatma(ucuyor ? HAVA_SURTUNMESI : hedefHiz > 0 ? 9 : 13, dt);
     this.hizX += (yonX * hedefHiz - this.hizX) * ivme;
     this.hizZ += (yonZ * hedefHiz - this.hizZ) * ivme;
 
@@ -466,6 +569,50 @@ export class Yaren {
     } else {
       this.model.basBakisi = 0;
     }
+  }
+
+  /** Sırtındaki eğitmenin istediği yöne koşar, yüzer ya da uçar. */
+  private binekYuru(dt: number): void {
+    const { x, z, hizli, dikey } = this.surus;
+    const ucar = this.tur.yasam === "hava";
+    const hedefHiz = binekHizi(this.tur, ozellikler(this.birey.tur, this.birey.seviye).hiz, hizli);
+    const istek = Math.hypot(x, z) > 0.05;
+    // İri gövde ağır hızlanır, ağır durur.
+    const ivme = yumusatma(istek ? (ucar ? 1.8 : 3) : ucar ? 1.3 : 4, dt);
+    this.hizX += (x * hedefHiz - this.hizX) * ivme;
+    this.hizZ += (z * hedefHiz - this.hizZ) * ivme;
+    const varilan = hareketCozumle(
+      this.dunya.arazi,
+      this.engeller,
+      this.x,
+      this.z,
+      this.x + this.hizX * dt,
+      this.z + this.hizZ * dt,
+      Math.min(1.1, this.yaricap),
+      this.sinir,
+    );
+    this.hiz = Math.hypot(varilan.x - this.x, varilan.z - this.z) / dt;
+    // Engele dayanan binek hızını kaybeder.
+    if (this.hiz < Math.hypot(this.hizX, this.hizZ) * 0.5) {
+      this.hizX *= 1 - yumusatma(6, dt);
+      this.hizZ *= 1 - yumusatma(6, dt);
+    }
+    this.x = varilan.x;
+    this.z = varilan.z;
+
+    let donus = 0;
+    if (this.hiz > 0.4) {
+      donus = aciFarki(Math.atan2(this.hizX, this.hizZ), this.yon);
+      this.yon += donus * yumusatma(ucar ? 4 : 7, dt);
+    }
+    if (ucar) this.binekIrtifasi = kistir(this.binekIrtifasi + dikey * DIKEY_HIZ * dt, ALCAK_UCUS, AZAMI_IRTIFA);
+    // Dönerken içeri yatar, yükselirken burnunu kaldırır.
+    const model = this.model;
+    const hizOrani = kistir(this.hiz / hedefHiz, 0, 1);
+    model.yalpa += (kistir(-donus * 1.1, -0.55, 0.55) * hizOrani * (ucar ? 1 : 0.25) - model.yalpa) * yumusatma(4, dt);
+    const yunus = ucar ? kistir((this.binekIrtifasi - this.irtifa) * 0.12, -0.4, 0.4) - hizOrani * 0.06 : 0;
+    model.burun += (yunus - model.burun) * yumusatma(4, dt);
+    model.basBakisi = 0;
   }
 
   private minderdenIn(dt: number, lider: Lider): void {

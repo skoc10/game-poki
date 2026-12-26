@@ -68,6 +68,13 @@ export const EVRIMLER: Record<YarenKimligi, readonly EvrimKademesi[]> = {
   bidik: kademeler(["Bıdık", "Bıdıkça", "Bıdıkhan"], ALFA_BOYLARI),
   kabarcik: kademeler(["Kabarcık", "Köpürcük", "Köpükhan"], ALFA_BOYLARI),
   kivilca: kademeler(["Kıvılca", "Çakınca", "Şimşekçe"], ALFA_BOYLARI),
+  lavhan: kademeler(["Lavhan", "Yanarhan", "Alazdağ"], DEV_BOYLARI),
+  kozanka: kademeler(["Közanka", "Alazanka", "Güneşanka"], DEV_BOYLARI),
+  kirmamut: kademeler(["Kırmamut", "Buzmamut", "Çağmamut"], DEV_BOYLARI),
+  dalgeyik: kademeler(["Dalgeyik", "Korugeyik", "Ormangeyik"], [1.12, 1.25]),
+  gokbal: kademeler(["Gökbal", "Göktürkü", "Gökumman"], DEV_BOYLARI),
+  kilicay: kademeler(["Kılıçay", "Hilalay", "Dolunay"], [1.2, 1.4]),
+  pirtik: kademeler(["Pırtık", "Pırtıkça", "Pırtıkhan"], ALFA_BOYLARI),
 };
 
 /** Yarenin verilen seviyede hangi kademede olduğu: 0 ilk, 2 son kademe. */

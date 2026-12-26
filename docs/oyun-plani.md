@@ -109,7 +109,7 @@ Mizaç, yarenin nasıl kazanılacağını belirler.
 
 ### 4.5 Binekler
 
-Yalnızca uçabilen ve yüzebilen büyük yarenlere binilir. Bineğin yanında `R` tuşuna basılır.
+Devlere, iri uçanlara ve sırtı uygun yarenlere (Dalgeyik, Kılıçay) binilir; Binicilik becerisi henüz aranmıyor. Bineğin yanında `R` tuşuna basılır.
 
 - **Yüzme ve dalış bineği** göl ve nehirleri, su altı geçitlerini açar.
 - **Uçuş bineği** uçurumları, zirveleri ve bölgeler arası hızlı yolculuğu açar.
@@ -353,7 +353,18 @@ Sonradan eklenenler: gökte Ebrukanat (Filiz, dev) ve Ayazkuş (Ayaz, yırtıcı
 
 **Tabletle tarama.** `T` tableti açar; kamera omuz üstüne kayar, ekranın ortasında bir imleç belirir. İmlecin altındaki yarenin (130 m'ye kadar) seviyesi, yoldaşla seviye farkı, elementi, güç puanı, özellikleri, güçleri, alfa olup olmadığı ve türün koleksiyonda bulunup bulunmadığı gösterilir.
 
-Arazi ve bitki örtüsü şimdilik tek parça çizilir; harita daha da büyürse parça parça çizime geçilecek. Obalar ve arenalar henüz Dış Yaban'a yayılmadı.
+**Uzak adalar.** Açık denizde dört ada daha vardır; dünya yaklaşık 1200 metre çapındadır ve arazi parça parça çizilir. Adalara uçarak ya da yüzen bir binekle gidilir:
+
+| Ada | Yarenler |
+|---|---|
+| Köz Adası (yanardağ) | Lavhan (Kor, dev), Közanka (Kor, dev, gök), Çıngı |
+| Kırağı Adası (kar) | Kırmamut (Ayaz, dev), Pırtık (Ayaz, alfa: Ayazejder), Buzgan |
+| Koru Adası (orman) | Dalgeyik (Filiz, binilen sürü), Ulukök, Ebrukanat |
+| Boran Kayalıkları | Gökbal (Fırtına, dev, gök), Kıvılca, Tıkır |
+
+Açık denizde Kılıçay (Dalga, binilen hızlı sürü) yüzer. Bir Dalgeyik sürüsü Çayırova'dadır; oyuncu binmeyi erkenden dener.
+
+Obalar ve arenalar henüz Dış Yaban'a yayılmadı.
 
 Rakip eğitmenler (9): yol boyunca tekrar tekrar karşılaşılan bir baş rakip, üç bölge ustası ve beş yol eğitmeni. Hepsinin kendi takımı ve tarzı vardır; çoğu turnuvada yeniden karşımıza çıkar.
 
@@ -495,8 +506,9 @@ Bu aşamalardan kalanlar:
 
 Daha önceki aşamalardan kalanlar:
 
-- Binek yok: dev ve uçan yarenlere henüz binilemiyor (bkz. 4.5).
-- Dış Yaban'da oba, arena ve eğitmen yok; yalnızca yabanıl yarenler var.
+- Binekteyken dövüşülmüyor; eğitmen önce iniyor (bkz. 4.5).
+- Danışmanın kazanma tahmini kurallara dayalı bir hesaptır (benzetilen dövüşlerin yaklaşık %90'ında doğru tarafı bildi); oyuncunun güçleri iyi zamanlamasını tam hesaba katamaz.
+- Dış Yaban'da ve dört uzak adada (Köz, Kırağı, Koru, Boran) oba, arena ve eğitmen yok; yalnızca yabanıl yarenler var.
 - Destek yarenlere tek tek komut verilemiyor; güçlerini kendileri seçiyor.
 - Usta Ocağı hâlâ kodla üretiliyor (çatısının ve duvarlarının kaybolması buna bağlı).
 - Seçilmeyen iki yaren odada minderlerinde kalıyor. Onlara ne olacağı (usta mı bakacak, rakip eğitmenler mi alacak) hikâyeyle birlikte belirlenecek.

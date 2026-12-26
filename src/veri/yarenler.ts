@@ -1,4 +1,5 @@
 import { bacaklar, cift, yarim, type Parca, type YarenKimligi, type YarenTuru } from "./yarenTuru";
+import { ADA_YARENLERI } from "./adaYarenleri";
 import { ALFA_YARENLER } from "./alfaYarenler";
 import { ENGIN_YARENLER } from "./enginYarenler";
 import { DIS_YARENLER } from "./disYarenler";
@@ -254,6 +255,7 @@ export const YAREN_TURLERI: Record<YarenKimligi, YarenTuru> = {
   ...DIS_YARENLER,
   ...ENGIN_YARENLER,
   ...ALFA_YARENLER,
+  ...ADA_YARENLERI,
 };
 
 /** Usta Ocağı'nda oyuncuyu bekleyen üç yaren; minderlerdeki sırayla. */

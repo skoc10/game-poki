@@ -127,6 +127,30 @@ button:focus-visible {
   gap: 9px;
 }
 
+/* Açılış kartındaki uzun tuş listesi iki sütundur; kart ekrana sığmazsa kendi içinde kayar. */
+#baslangic .kart {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+#baslangic .tuslar {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px 28px;
+}
+
+#baslangic .tuslar div {
+  font-size: 13px;
+}
+
+#baslangic .tuslar dt {
+  white-space: nowrap;
+}
+
+#baslangic .tuslar dd {
+  text-align: right;
+}
+
 .tuslar div {
   display: flex;
   align-items: baseline;
@@ -418,6 +442,137 @@ button.ikincil kbd {
   line-height: 1.35;
   color: var(--krem-soluk);
   text-wrap: balance;
+}
+
+/* Danışman: hedef panelinin altında, yarenin karşılaştırması */
+.danisman {
+  --tahmin-rengi: var(--hardal);
+  position: fixed;
+  top: 124px;
+  right: 18px;
+  width: min(320px, calc(100vw - 36px));
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(15, 43, 44, 0.84);
+  border: 1px solid rgba(110, 230, 215, 0.4);
+  pointer-events: none;
+}
+
+.danisman[data-tahmin="rahat"],
+.danisman[data-tahmin="avantajli"] {
+  --tahmin-rengi: #7fd67a;
+}
+
+.danisman[data-tahmin="riskli"],
+.danisman[data-tahmin="zor"] {
+  --tahmin-rengi: #ff8d72;
+}
+
+.danisman p {
+  margin: 0;
+}
+
+.danisman .ust-yazi {
+  margin-bottom: 4px;
+}
+
+.danisman-baslik {
+  font-weight: 700;
+}
+
+.danisman-gucler {
+  font-size: 13px;
+  color: var(--krem-soluk);
+}
+
+.danisman .danisman-tahmin {
+  margin: 10px 0 6px;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  color: var(--tahmin-rengi);
+  font-variant-numeric: tabular-nums;
+}
+
+.danisman .cubuk-dolgu {
+  background: var(--tahmin-rengi);
+}
+
+.danisman-yonler {
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.danisman-yonler li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.danisman-yonler li + li {
+  margin-top: 4px;
+}
+
+.danisman-yonler li::before {
+  position: absolute;
+  left: 2px;
+  font-weight: 700;
+}
+
+.danisman-yonler .arti::before {
+  content: "+";
+  color: #7fd67a;
+}
+
+.danisman-yonler .eksi::before {
+  content: "−";
+  color: #ff8d72;
+}
+
+.danisman-oneri {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.danisman .danisman-alt {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--krem-soluk);
+}
+
+/* Binekteyken hız ve yükseklik */
+.binek {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 16px;
+  background: rgba(15, 43, 44, 0.78);
+  text-align: center;
+  pointer-events: none;
+}
+
+.binek p {
+  margin: 0;
+}
+
+.binek-degerler {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.binek-ipucu {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--krem-soluk);
 }
 
 .yoldas {

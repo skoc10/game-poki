@@ -43,6 +43,29 @@ export interface HedefBilgisi {
   ipucu: string;
 }
 
+/** Danışman panelinde gösterilenler. */
+export interface DanismanBilgisi {
+  baslik: string;
+  gucler: string;
+  yuzde: number;
+  /** Tahminin türü; çubuğun rengini belirler. */
+  tahmin: string;
+  tahminYazisi: string;
+  guclu: readonly string[];
+  zayif: readonly string[];
+  oneri: string;
+  sesAcik: boolean;
+}
+
+/** Binekteyken gösterilen hız ve yükseklik. */
+export interface BinekBilgisi {
+  ad: string;
+  hiz: string;
+  /** Yükseklik; uçmayan binekte boş. */
+  irtifa: string;
+  ipucu: string;
+}
+
 /** Tabletle taranan yarenin bilgileri. */
 export interface TaramaBilgisi {
   ad: string;
@@ -142,6 +165,8 @@ export class Arayuz {
   private sonCanta = "";
   private readonly tablet = bul<HTMLDivElement>("tablet");
   private sonTarama = "";
+  private sonDanisman = "";
+  private sonBinek = "";
 
   constructor() {
     window.addEventListener("keydown", (olay) => {
@@ -291,6 +316,45 @@ export class Arayuz {
     bul("hedef-element").style.background = bilgi.elementRengi;
     this.cubukAyarla(bul("hedef-can"), bilgi.canOrani, true);
     bul("hedef-ipucu").textContent = bilgi.ipucu;
+  }
+
+  /** Danışman panelini günceller; null verilirse gizler. */
+  danismanGoster(bilgi: DanismanBilgisi | null): void {
+    const ozet = bilgi ? JSON.stringify(bilgi) : "";
+    if (ozet === this.sonDanisman) return;
+    this.sonDanisman = ozet;
+    bul("danisman").classList.toggle("gizli", bilgi === null);
+    if (!bilgi) return;
+    bul("danisman-baslik").textContent = bilgi.baslik;
+    bul("danisman-gucler").textContent = bilgi.gucler;
+    bul("danisman-tahmin").textContent = bilgi.tahminYazisi;
+    bul("danisman-yuzde").textContent = `%${bilgi.yuzde}`;
+    const dolgu = bul("danisman-cubuk");
+    dolgu.style.transform = `scaleX(${bilgi.yuzde / 100})`;
+    bul("danisman").dataset.tahmin = bilgi.tahmin;
+    const maddeler = (yonler: readonly string[], sinif: string): HTMLLIElement[] =>
+      yonler.map((yon) => {
+        const madde = document.createElement("li");
+        madde.className = sinif;
+        madde.textContent = yon;
+        return madde;
+      });
+    bul("danisman-yonler").replaceChildren(...maddeler(bilgi.guclu, "arti"), ...maddeler(bilgi.zayif, "eksi"));
+    bul("danisman-oneri").textContent = bilgi.oneri;
+    bul("danisman-ses").textContent = bilgi.sesAcik ? "yeniden dinle" : "sesli dinle";
+  }
+
+  /** Binekteyken hızı ve yüksekliği gösterir; null verilirse gizler. */
+  binekGoster(bilgi: BinekBilgisi | null): void {
+    const ozet = bilgi ? JSON.stringify(bilgi) : "";
+    if (ozet === this.sonBinek) return;
+    this.sonBinek = ozet;
+    bul("binek").classList.toggle("gizli", bilgi === null);
+    if (!bilgi) return;
+    bul("binek-hiz").textContent = bilgi.hiz;
+    bul("binek-irtifa").textContent = bilgi.irtifa;
+    bul("binek-irtifa").classList.toggle("gizli", bilgi.irtifa === "");
+    bul("binek-ipucu").textContent = bilgi.ipucu;
   }
 
   /** Tablet tarama ekranını açar ya da kapatır. */

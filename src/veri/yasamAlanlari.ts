@@ -110,4 +110,29 @@ export const YASAM_ALANLARI: ReadonlyArray<YasamAlani> = [
   { kimlik: "kivilca-cayir", tur: "kivilca", x: 10, z: 70, r: 12, adet: [1, 1], seviye: [6, 8] },
   { kimlik: "kivilca-bati", tur: "kivilca", x: -140, z: -40, r: 14, adet: [1, 1], seviye: [12, 14] },
   { kimlik: "kivilca-dogu", tur: "kivilca", x: 212, z: 30, r: 14, adet: [1, 1], seviye: [13, 15] },
+
+  // --- Dalgeyikler: sırtına binilen uysal sürüler; ilki Çayırova'da ---
+  { kimlik: "dalgeyik-cayir", tur: "dalgeyik", x: -57, z: -65, r: 12, adet: [2, 3], seviye: [4, 6] },
+  { kimlik: "dalgeyik-dis", tur: "dalgeyik", x: 150, z: 60, r: 16, adet: [3, 4], seviye: [10, 12] },
+  { kimlik: "dalgeyik-koru", tur: "dalgeyik", x: -470, z: 135, r: 20, adet: [4, 5], seviye: [15, 18] },
+  // --- Açık denizin hızlıları ---
+  { kimlik: "kilicay-guney", tur: "kilicay", x: 95, z: -330, r: 28, adet: [3, 4], seviye: [13, 15] },
+  { kimlik: "kilicay-dogu", tur: "kilicay", x: 350, z: 40, r: 28, adet: [3, 4], seviye: [14, 16] },
+  { kimlik: "kilicay-kuzeybati", tur: "kilicay", x: -290, z: 290, r: 28, adet: [3, 4], seviye: [15, 17] },
+  // --- Köz Adası ---
+  { kimlik: "lavhan-koz", tur: "lavhan", x: 462, z: -128, r: 16, adet: [1, 1], seviye: [17, 20] },
+  { kimlik: "kozanka-koz", tur: "kozanka", x: 430, z: -150, r: 34, adet: [1, 1], seviye: [18, 21] },
+  { kimlik: "cingi-koz", tur: "cingi", x: 402, z: -182, r: 14, adet: [2, 3], seviye: [15, 18] },
+  // --- Kırağı Adası ---
+  { kimlik: "kirmamut-kiragi", tur: "kirmamut", x: 60, z: 455, r: 20, adet: [1, 1], seviye: [17, 20] },
+  { kimlik: "pirtik-kiragi", tur: "pirtik", x: 92, z: 430, r: 14, adet: [1, 1], seviye: [16, 19] },
+  { kimlik: "buzgan-kiragi", tur: "buzgan", x: 0, z: 415, r: 26, adet: [3, 5], seviye: [15, 17] },
+  // --- Koru Adası ---
+  { kimlik: "ulukok-koru", tur: "ulukok", x: -440, z: 110, r: 18, adet: [1, 1], seviye: [18, 21] },
+  { kimlik: "ebrukanat-koru", tur: "ebrukanat", x: -415, z: 80, r: 28, adet: [1, 1], seviye: [17, 19] },
+  // --- Boran Kayalıkları ---
+  { kimlik: "gokbal-boran", tur: "gokbal", x: -170, z: -425, r: 40, adet: [1, 1], seviye: [18, 21] },
+  { kimlik: "gokbal-kuzey", tur: "gokbal", x: 200, z: 330, r: 40, adet: [1, 1], seviye: [17, 19] },
+  { kimlik: "kivilca-boran", tur: "kivilca", x: -150, z: -400, r: 16, adet: [1, 2], seviye: [16, 19] },
+  { kimlik: "tikir-boran", tur: "tikir", x: -190, z: -445, r: 14, adet: [2, 3], seviye: [16, 18] },
 ];

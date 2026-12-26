@@ -98,6 +98,8 @@ export class YabanHayat {
   private readonly rastgele = rastgeleUret(TOHUM);
   /** Bu karede oyuncunun yoldaşına saldırmak isteyen yırtıcı. */
   private saldirgan: Yaren | null = null;
+  /** Süren dövüşün yeri; yakındaki yarenler geri çekilip uzaktan izler. Dövüş yokken null. */
+  dovusAlani: (Nokta & { r: number }) | null = null;
 
   constructor(
     private readonly sahne: Scene,
@@ -174,8 +176,9 @@ export class YabanHayat {
   /**
    * Yarenlerin bu karede ne yapacağına karar verir. Dövüş bundan sonra,
    * `ilerlet` ise en son çağrılmalıdır.
+   * @param yuksekte Oyuncu yüksekten uçuyor mu; yerdekiler onu fark etmez.
    */
-  dusun(dt: number, oyuncu: Nokta, oyuncuKosuyor: boolean): void {
+  dusun(dt: number, oyuncu: Nokta, oyuncuKosuyor: boolean, yuksekte = false): void {
     this.saldirgan = null;
     for (const topluluk of this.topluluklar) {
       this.yenidenDogur(topluluk, dt, oyuncu);
@@ -188,7 +191,8 @@ export class YabanHayat {
         // Yaralı yabanıl yaren de zamanla iyileşir.
         if (!uye.mesgul) zamanGecir(yaren.birey, dt, false);
       }
-      if (gorunur) this.toplulukDusun(topluluk, dt, oyuncu, oyuncuKosuyor);
+      if (gorunur) this.toplulukDusun(topluluk, dt, oyuncu, oyuncuKosuyor, yuksekte);
+      if (gorunur && this.dovusAlani) this.seyreAyir(topluluk, this.dovusAlani);
     }
   }
 
@@ -279,7 +283,7 @@ export class YabanHayat {
     topluluk.dogmaSayaci = topluluk.eksik > 0 ? YENIDEN_DOGMA_SURESI * 0.4 : 0;
   }
 
-  private toplulukDusun(topluluk: Topluluk, dt: number, oyuncu: Nokta, kosuyor: boolean): void {
+  private toplulukDusun(topluluk: Topluluk, dt: number, oyuncu: Nokta, kosuyor: boolean, yuksekte: boolean): void {
     const alan = topluluk.alan;
     const tur = YAREN_TURLERI[alan.tur];
     const serbestler = topluluk.uyeler.filter((uye) => !uye.mesgul && !uye.yaren.baygin);
@@ -295,7 +299,7 @@ export class YabanHayat {
         enYakinUye = uye;
       }
     }
-    const verilenTepki = tepki(tur.mizac, enYakin, kosuyor);
+    const verilenTepki = yuksekte ? "sakin" : tepki(tur.mizac, enYakin, kosuyor);
     if (verilenTepki === "kac") {
       topluluk.urkme = URKME_SURESI;
       topluluk.hedef = kacisNoktasi({ x: alan.x, z: alan.z, r: alan.r }, oyuncu);
@@ -370,6 +374,24 @@ export class YabanHayat {
       const kalan = Math.hypot(hedefX - yaren.x, hedefZ - yaren.z);
       // Geride kalan üye arayı kapatmak için hızlanır.
       if (kalan > VARIS_MESAFESI) yaren.yonlendir(hedefX, hedefZ, yurume * (1 + Math.min(1.4, kalan / 4)));
+    }
+  }
+
+  /** Dövüşenlerin arasına kimse girmez: yakındakiler halkanın dışına çekilip dövüşü seyreder. */
+  private seyreAyir(topluluk: Topluluk, dovus: Nokta & { r: number }): void {
+    for (const { yaren, mesgul } of topluluk.uyeler) {
+      if (mesgul || yaren.baygin) continue;
+      const dx = yaren.x - dovus.x;
+      const dz = yaren.z - dovus.z;
+      const uzaklik = Math.hypot(dx, dz) || 1e-6;
+      const sinir = dovus.r + yaren.yaricap;
+      if (uzaklik < sinir) {
+        const hiz = kacmaHizi(yaren.tur.temel.hiz) * 0.8;
+        yaren.yonlendir(yaren.x + (dx / uzaklik) * 4, yaren.z + (dz / uzaklik) * 4, hiz);
+      } else if (uzaklik < sinir + 5) {
+        yaren.yonlendir(yaren.x, yaren.z, 0);
+        yaren.yuzunuDon(dovus.x, dovus.z);
+      }
     }
   }
 

@@ -1,26 +1,39 @@
 import { Vector3, type Scene } from "@babylonjs/core";
 import { kistir } from "../cekirdek/matematik";
 import { ses } from "../cekirdek/ses";
+import { SU_SEVIYESI } from "../dunya/arazi";
 import type { Dunya } from "../dunya/dunya";
 import { hasarUygula, ozellikler } from "../kurallar/birey";
 import { elementCarpani } from "../kurallar/element";
-import { TEMEL_VURUS_GUCU, dovusHizi, hasarHesapla, vurusAraligi } from "../kurallar/hasar";
+import {
+  BUYUK_GUC_ESIGI,
+  TEMEL_VURUS_GUCU,
+  dovusHizi,
+  hasarHesapla,
+  siyrilmaOlasiligi,
+  vurusAraligi,
+} from "../kurallar/hasar";
+import { yakinHamleler, type HamleTuru } from "../varliklar/hamleler";
 import type { Yaren } from "../varliklar/yaren";
 import type { GucEfekti, GucTanimi } from "../veri/yarenler";
-import { halka, kivilcim, parlama, patlama, toplanma, toz } from "./efektler";
-import { GucMermisi } from "./gucMermisi";
+import { agirGucAt } from "./buyukGucler";
+import { halka, isikYak, kivilcim, parlama, patlama, penceIzi, toplanma, toz } from "./efektler";
+import { ELEMENT_ISIGI, ELEMENT_IZI, elementCarpmasi, elementKalintisi, type Vurulan } from "./elementEfektleri";
+import { GucMermisi, type GucYolu } from "./gucMermisi";
 
-/** Vuruş hamlesi başladıktan bu kadar sonra darbe iner (saniye). */
-const DARBE_GECIKMESI = 0.13;
-/** Vuruş için rakibe yaklaşılması gereken, yarıçapların üstündeki pay (metre). */
-const TEMAS_PAYI = 0.3;
+/** Vuruş için rakibe yaklaşılınca iki burnun arasında kalan boşluk (metre). */
+const TEMAS_PAYI = 0.12;
 /** Güç atılmadan önce güç toplama süresi (saniye); rakip bu sırada geleni görür. */
-const HAZIRLIK_SURESI = 0.42;
+const HAZIRLIK_SURESI = 0.5;
+/** Büyük güçler daha uzun toplanır; rakip kaçamaz ama geleni görür. */
+const BUYUK_HAZIRLIK = 0.95;
 /** Ağır bir güç yiyen yarenin sersemleyip hamle yapamadığı süre (saniye). */
 const SERSEMLIK_SURESI = 0.45;
 /** Darbenin geri savurma hızı (metre/saniye): temel vuruş ve güç. */
 const VURUS_SAVURMASI = 3.2;
 const GUC_SAVURMASI = 7.5;
+/** Büyük güç toplamaya başlayan yaren rakibin dibindeyse önce bu hızla geri sıçrar (metre/saniye). */
+const GERI_SICRAMA = 9;
 /** Seri güçlerde iki atış arasındaki süre (saniye). */
 const SERI_ARALIGI = 0.16;
 /** Bu değerin altındaki güçler hafif sayılır: sersemletmez, zamanı ağırlaştırmaz. */
@@ -38,13 +51,46 @@ export interface HasarOlayi {
   gucle: boolean;
   /** Ağır bir güç mü; seri güçlerin tek tek atışları ağır sayılmaz. */
   agir: boolean;
+  /** Büyük bir güç mü: ağır çekimle, kendi kamera açısıyla gösterilir. */
+  buyuk: boolean;
   /** Bu darbe hedefi bayılttı mı. */
   bayiltti: boolean;
   /** Darbeyi oyuncunun yarenlerinden biri mi yedi. */
   bize: boolean;
 }
 
+/**
+ * Dövüşün görülmeye değer anları; kamerayı ve seslendirmeyi yöneten macera okur.
+ * - toplama: büyük bir güç toplanmaya başladı.
+ * - atis: büyük güç yola çıktı; `yol` onu izletir.
+ * - siyrilma: hedef vuruştan sıyrıldı.
+ */
+export interface DovusAni {
+  tur: "toplama" | "atis" | "siyrilma";
+  yaren: Yaren;
+  hedef: Yaren;
+  yol?: GucYolu;
+}
+
 export type GucSonucu = "atildi" | "hazirDegil" | "uzak" | "bilinmiyor";
+
+/** Bir yakın dövüş darbesinin hamlesi ve yanı: 1 sağdan, -1 soldan. */
+interface Darbe {
+  hamle: HamleTuru;
+  yan: number;
+}
+
+/** Gücün biçimine uyan atış duruşu. */
+const ATIS_DURUSU: Record<GucEfekti["bicim"], HamleTuru> = {
+  top: "tukur",
+  isin: "tukur",
+  diken: "kukre",
+  hilal: "savur",
+  cark: "yereVur",
+  yarik: "yereVur",
+  dalga: "yereVur",
+  yildirim: "kukre",
+};
 
 interface Taraf {
   yaren: Yaren;
@@ -62,6 +108,12 @@ interface Taraf {
   komutlu: boolean;
   /** Güç toplama süresinden kalan; 0'a inince güç fırlatılır. */
   hazirlik: number;
+  /** Süren vuruş hamlesinin bitmesine kalan süre; o sırada başka bir şey yapmaz. */
+  mesgul: number;
+  /** Hamlesi süren gücün ağızdan çıkmasına kalan süre. */
+  atis: { sira: number; kalan: number } | null;
+  /** Son yaptığı hamle; aynı hamle art arda gelmesin. */
+  sonHamle: HamleTuru | null;
   /** Güç toplanıyor mu ve hangi güç. */
   topluyor: boolean;
   toplanan: number;
@@ -89,12 +141,14 @@ export class Dovus {
   duraklatildi = false;
   /** Son güncellemede verilen hasarlar; okuyan boşaltır. */
   readonly olaylar: HasarOlayi[] = [];
+  /** Son güncellemede yaşanan özel anlar; okuyan boşaltır. */
+  readonly anlar: DovusAni[] = [];
   /** Dövüşe giren, oyuncunun bütün yarenleri; bayılanlar da listede kalır. */
   readonly katilanlar: Yaren[];
 
   private readonly taraflar: Taraf[] = [];
-  private readonly mermiler: Array<{ mermi: GucMermisi; guc: GucTanimi; sira: number }> = [];
-  private readonly darbeler: Array<{ taraf: Taraf; hedef: Yaren; kalan: number }> = [];
+  private readonly mermiler: Array<{ mermi: GucYolu; guc: GucTanimi; sira: number }> = [];
+  private readonly darbeler: Array<{ taraf: Taraf; hedef: Yaren; kalan: number; hamle: HamleTuru; yan: number }> = [];
   private lider: Yaren;
 
   /**
@@ -167,7 +221,8 @@ export class Dovus {
       const hedef = darbe.hedef;
       // Rakip bu arada uzaklaştıysa vuruş boşa gider.
       if (Math.hypot(yaren.x - hedef.x, yaren.z - hedef.z) <= this.temas(yaren, hedef) + 0.6) {
-        this.hasarVer(yaren, hedef, TEMEL_VURUS_GUCU, null);
+        if (this.siyrilirMi(yaren, hedef)) continue;
+        this.hasarVer(yaren, hedef, TEMEL_VURUS_GUCU, null, darbe);
         if (this.bitti) return;
       }
     }
@@ -186,6 +241,7 @@ export class Dovus {
   private tarafOlustur(yaren: Yaren, bizden: boolean, komutlu: boolean, ilkVurus: number): Taraf {
     yaren.serbestBirak();
     yaren.alcakUcus = true;
+    yaren.model.dovuste = true;
     return {
       yaren,
       bizden,
@@ -196,6 +252,9 @@ export class Dovus {
       yan: bizden ? 1 : -1,
       komutlu,
       hazirlik: 0,
+      mesgul: 0,
+      atis: null,
+      sonHamle: null,
       topluyor: false,
       toplanan: 0,
       sersem: 0,
@@ -216,13 +275,15 @@ export class Dovus {
     for (const taraf of this.taraflar) {
       taraf.topluyor = false;
       taraf.seri = null;
+      taraf.atis = null;
       taraf.yaren.model.toplamayiKes();
+      taraf.yaren.model.dovuste = false;
       if (taraf.bizden) taraf.yaren.alcakUcus = false;
     }
   }
 
   private temas(a: Yaren, b: Yaren): number {
-    return a.yaricap + b.yaricap + TEMAS_PAYI;
+    return a.onUzanim + b.onUzanim + TEMAS_PAYI;
   }
 
   /** Tarafın saldıracağı yaren: bizimkiler için rakip, rakip için bizimkilerden biri. */
@@ -272,6 +333,16 @@ export class Dovus {
     const temas = this.temas(yaren, rakip);
     const kosu = dovusHizi(hiz);
 
+    for (const diger of taraf.bizden ? this.taraflar : []) {
+      // Yan yana dövüşen yarenler iç içe geçmesin.
+      if (diger === taraf || !diger.bizden) continue;
+      const ax = yaren.x - diger.yaren.x;
+      const az = yaren.z - diger.yaren.z;
+      const ara = Math.hypot(ax, az);
+      const pay = yaren.yaricap + diger.yaren.yaricap;
+      if (ara < pay && ara > 1e-4) yaren.kay((ax / ara) * (pay - ara) * 0.5, (az / ara) * (pay - ara) * 0.5);
+    }
+
     if (taraf.topluyor) {
       // Güç toplarken yerinde durur, gözünü rakipten ayırmaz.
       taraf.hazirlik -= dt;
@@ -286,10 +357,32 @@ export class Dovus {
       return;
     }
 
+    if (taraf.atis) {
+      // Gücün hamlesi sürüyor: tam vuruş pozunda ağzından çıkar.
+      yaren.yuzunuDon(rakip.x, rakip.z, true);
+      taraf.atis.kalan -= dt;
+      if (taraf.atis.kalan <= 0) {
+        const { sira } = taraf.atis;
+        taraf.atis = null;
+        this.gucuCikar(taraf, rakip, sira);
+      }
+      return;
+    }
+    if (taraf.mesgul > 0) {
+      taraf.mesgul -= dt;
+      yaren.yuzunuDon(rakip.x, rakip.z, true);
+      return;
+    }
+
     // Komutsuz yaren gücünü araya mesafe girince ya da vuruştan sonra geri çekilirken atar.
     if (!taraf.komutlu && (uzaklik > temas + 0.8 || taraf.cekilme > 0)) this.kendiGucunuKullan(taraf);
 
-    if (taraf.cekilme > 0) {
+    if (this.buyukGucHazirliyor(rakip)) {
+      // Karşısındaki büyük bir güç topluyor: üstüne gitmez, gözünü ayırmadan geriler.
+      const mesafe = temas + 3.2;
+      if (uzaklik < mesafe - 0.2) yaren.yonlendir(rakip.x - (dx / uzaklik) * mesafe, rakip.z - (dz / uzaklik) * mesafe, kosu * 0.6);
+      yaren.yuzunuDon(rakip.x, rakip.z, true);
+    } else if (taraf.cekilme > 0) {
       // Vuruştan sonra yana doğru geri çekilir; dövüş yerinde saymasın.
       taraf.cekilme -= dt;
       const aci = Math.atan2(-dx, -dz) + taraf.yan * 0.9;
@@ -305,15 +398,48 @@ export class Dovus {
       yaren.yonlendir(rakip.x + Math.sin(aci) * dur, rakip.z + Math.cos(aci) * dur, kosu);
     } else {
       yaren.yuzunuDon(rakip.x, rakip.z, true);
-      if (taraf.vurus <= 0) {
-        yaren.model.hamleYap();
-        toz(this.sahne, yaren.x, yaren.model.kok.position.y, yaren.z, 5, yaren.olcek);
-        this.darbeler.push({ taraf, hedef: rakip, kalan: DARBE_GECIKMESI });
-        taraf.vurus = vurusAraligi(hiz) * (0.9 + this.rastgele() * 0.2);
-        taraf.cekilme = 0.3 + this.rastgele() * 0.3;
-        taraf.yan = this.rastgele() < 0.5 ? -1 : 1;
-      }
+      if (taraf.vurus <= 0) this.vurusaBasla(taraf, rakip, hiz);
     }
+  }
+
+  /** Bedenine uyan bir hamleyle vurmaya başlar; darbe hamlenin vuruş anında iner. */
+  private vurusaBasla(taraf: Taraf, rakip: Yaren, hiz: number): void {
+    const yaren = taraf.yaren;
+    const adaylar = yakinHamleler(yaren.gorunum, yaren.tur.yasam === "hava").filter((aday) => aday !== taraf.sonHamle);
+    const hamle = adaylar[Math.floor(this.rastgele() * adaylar.length)] ?? "atil";
+    const yan = this.rastgele() < 0.5 ? -1 : 1;
+    // Gövde rakibin içinden geçmesin: atılma, aradaki boşluk kadardır.
+    const erisim = TEMAS_PAYI + 0.2 + Math.min(yaren.yaricap, rakip.yaricap) * 0.6;
+    const { darbe, sure } = yaren.model.hamleYap(hamle, yaren.boy, yan, erisim / yaren.olcek);
+    taraf.sonHamle = hamle;
+    this.darbeler.push({ taraf, hedef: rakip, kalan: darbe, hamle, yan });
+    taraf.mesgul = sure * 0.9;
+    taraf.vurus = Math.max(sure + 0.05, vurusAraligi(hiz) * (0.9 + this.rastgele() * 0.2));
+    taraf.cekilme = 0.25 + this.rastgele() * 0.35;
+    taraf.yan = this.rastgele() < 0.5 ? -1 : 1;
+    toz(this.sahne, yaren.x, yaren.model.kok.position.y, yaren.z, 5, yaren.olcek);
+    ses.konumda(yaren.x, yaren.z, () => ses.savurma(yaren.boy));
+  }
+
+  private buyukGucHazirliyor(yaren: Yaren): boolean {
+    const taraf = this.taraflar.find((aday) => aday.yaren === yaren);
+    if (!taraf || !(taraf.topluyor || taraf.atis)) return false;
+    return (yaren.gucler[taraf.atis?.sira ?? taraf.toplanan]?.guc ?? 0) >= BUYUK_GUC_ESIGI;
+  }
+
+  /** Hedef vuruştan yana sıçrayarak sıyrılabilir; hamlesi süren ya da sersem olan sıyrılamaz. */
+  private siyrilirMi(saldiran: Yaren, hedef: Yaren): boolean {
+    const taraf = this.taraflar.find((aday) => aday.yaren === hedef);
+    if (!taraf || taraf.sersem > 0 || taraf.topluyor || taraf.atis || taraf.mesgul > 0) return false;
+    const hiz = (yaren: Yaren): number => ozellikler(yaren.birey.tur, yaren.birey.seviye).hiz;
+    if (this.rastgele() >= siyrilmaOlasiligi(hiz(hedef), hiz(saldiran))) return false;
+    const yon = Math.atan2(hedef.x - saldiran.x, hedef.z - saldiran.z) + taraf.yan * 1.2;
+    hedef.savrul(Math.sin(yon), Math.cos(yon), 6.5);
+    hedef.sicra(2.6);
+    toz(this.sahne, hedef.x, hedef.model.kok.position.y, hedef.z, 7, hedef.olcek);
+    ses.konumda(hedef.x, hedef.z, () => ses.siyrilma());
+    this.anlar.push({ tur: "siyrilma", yaren: hedef, hedef: saldiran });
+    return true;
   }
 
   /** Komutsuz yaren (rakip ya da destek) hazır güçlerinden birini kendi seçer. */
@@ -328,18 +454,44 @@ export class Dovus {
     const guc = yaren.gucler[sira];
     if (!guc) return "bilinmiyor";
     const rakip = taraf.bizden ? this.rakip : taraf.hedef;
-    if (!rakip || (taraf.bekleme[sira] ?? 0) > 0 || taraf.topluyor || taraf.seri || taraf.sersem > 0 || yaren.baygin) {
+    if (!rakip || (taraf.bekleme[sira] ?? 0) > 0 || taraf.topluyor || taraf.atis || taraf.seri || taraf.sersem > 0 || yaren.baygin) {
       return "hazirDegil";
     }
     if (Math.hypot(rakip.x - yaren.x, rakip.z - yaren.z) > guc.menzil + rakip.yaricap) return "uzak";
     // Önce güç toplar: çömelir, çevresinden ışık tanecikleri gövdesine akar.
     taraf.topluyor = true;
     taraf.toplanan = sira;
-    taraf.hazirlik = HAZIRLIK_SURESI;
-    yaren.model.gucTopla(HAZIRLIK_SURESI);
+    // Başladığı yakın vuruşu yarıda bırakıp güce geçer.
+    taraf.mesgul = 0;
+    this.darbeleriSil(taraf);
+    yaren.model.hamleyiKes();
+    const buyuk = guc.guc >= BUYUK_GUC_ESIGI;
+    const sure = buyuk ? BUYUK_HAZIRLIK : HAZIRLIK_SURESI;
+    const element = yaren.tur.element;
+    taraf.hazirlik = sure;
+    yaren.model.gucTopla(sure, guc.efekt.iz);
     const orta = yaren.govdeOrtasi;
-    toplanma(this.sahne, new Vector3(orta.x, orta.y, orta.z), guc.efekt.iz, HAZIRLIK_SURESI, yaren.yaricap * 2.6 + 0.4);
-    ses.gucToplama();
+    toplanma(this.sahne, new Vector3(orta.x, orta.y, orta.z), guc.efekt.iz, sure, yaren.yaricap * 2.6 + 0.4);
+    isikYak(this.sahne, orta.x, orta.y, orta.z, ELEMENT_ISIGI[element], buyuk ? 1.6 : 0.8, sure * 1.3);
+    if (buyuk) {
+      const zemin = yaren.model.kok.position.y;
+      halka(this.sahne, yaren.x, zemin + 0.12, yaren.z, guc.efekt.renk, yaren.yaricap * 1.6 + 0.8, sure * 0.9);
+      this.anlar.push({ tur: "toplama", yaren, hedef: rakip });
+      // Dibindeki rakipten geri sıçrayıp araya mesafe koyar; güç yolunu alırken görünür.
+      const dx = yaren.x - rakip.x;
+      const dz = yaren.z - rakip.z;
+      const uzaklik = Math.hypot(dx, dz) || 1e-6;
+      if (uzaklik < this.temas(yaren, rakip) + 2) {
+        const agirlik = 1 / Math.max(1, Math.sqrt(yaren.yaricap / 0.5));
+        yaren.savrul(dx / uzaklik, dz / uzaklik, GERI_SICRAMA * (0.6 + 0.4 * agirlik));
+        yaren.sicra(3 * agirlik);
+        toz(this.sahne, yaren.x, zemin, yaren.z, 8, yaren.olcek);
+      }
+    }
+    ses.konumda(yaren.x, yaren.z, () => {
+      ses.gucToplama(element, sure);
+      if (buyuk) ses.kukreme(yaren.boy, "ofke");
+    });
     // Komutsuz yarenler güçlerini biraz düzensiz aralıklarla atar ki ezberlenmesin.
     taraf.bekleme[sira] = guc.bekleme * (taraf.komutlu ? 1 : 1.1 + this.rastgele() * 0.5);
     // Art arda iki güç atılmasın diye öbür güçler de kısa bir süre bekler.
@@ -349,7 +501,7 @@ export class Dovus {
     return "atildi";
   }
 
-  /** Toplanan gücü rakibe fırlatır. */
+  /** Toplama bitti: gücün biçimine uyan duruşla atmaya başlar. */
   private gucuFirlat(taraf: Taraf, rakip: Yaren): void {
     const yaren = taraf.yaren;
     const sira = taraf.toplanan;
@@ -357,13 +509,31 @@ export class Dovus {
     const guc = yaren.gucler[sira];
     if (!guc || yaren.baygin || rakip.baygin) return;
     yaren.yon = Math.atan2(rakip.x - yaren.x, rakip.z - yaren.z);
-    yaren.model.hamleYap();
+    const { darbe, sure } = yaren.model.hamleYap(ATIS_DURUSU[guc.efekt.bicim], yaren.boy, this.rastgele() < 0.5 ? -1 : 1);
+    taraf.atis = { sira, kalan: darbe };
+    taraf.mesgul = sure - darbe;
+  }
+
+  /** Güç ağızdan ya da pençeden çıkar. */
+  private gucuCikar(taraf: Taraf, rakip: Yaren, sira: number): void {
+    const yaren = taraf.yaren;
+    const guc = yaren.gucler[sira];
+    if (!guc || yaren.baygin || rakip.baygin) return;
     this.mermiAt(taraf, rakip, sira);
     const adet = guc.adet ?? 1;
     if (adet > 1) taraf.seri = { sira, kalan: adet - 1, sayac: SERI_ARALIGI };
-    toz(this.sahne, yaren.x, yaren.model.kok.position.y, yaren.z, 9, yaren.olcek);
+    const zemin = yaren.model.kok.position.y;
+    toz(this.sahne, yaren.x, zemin, yaren.z, 9, yaren.olcek);
+    if (ATIS_DURUSU[guc.efekt.bicim] === "yereVur") {
+      halka(this.sahne, yaren.x, zemin + 0.12, yaren.z, [0.9, 0.82, 0.66], yaren.yaricap * 1.5 + 0.8, 0.4);
+      ses.konumda(yaren.x, yaren.z, () => ses.yereDusus(yaren.boy));
+    }
     // Fırlatırken tepkiyle geri kayar.
     yaren.savrul(-Math.sin(yaren.yon), -Math.cos(yaren.yon), adet > 1 ? 1.2 : 2.2);
+  }
+
+  private darbeleriSil(taraf: Taraf): void {
+    for (let i = this.darbeler.length - 1; i >= 0; i--) if (this.darbeler[i]!.taraf === taraf) this.darbeler.splice(i, 1);
   }
 
   private mermiAt(taraf: Taraf, rakip: Yaren, sira: number): void {
@@ -374,16 +544,20 @@ export class Dovus {
     // İri yarenin ve gelişmiş gücün cismi daha iridir; seri atışlar küçüktür.
     const irilik = Math.pow(kistir((yaren.gorunum.boy * yaren.olcek) / 0.9, 1, 4.5), 0.55);
     const boyut = (0.4 + yaren.gucununCarpani(sira) * 0.6) * irilik * ((guc.adet ?? 1) > 1 ? 0.6 : guc.guc > 20 ? 1.25 : 1);
-    this.mermiler.push({ mermi: new GucMermisi(this.sahne, this.dunya, yaren, rakip, efekt, boyut), guc, sira });
+    const mermi: GucYolu =
+      agirGucAt(this.sahne, this.dunya, yaren, rakip, efekt, boyut) ??
+      new GucMermisi(this.sahne, this.dunya, yaren, rakip, efekt, boyut);
+    this.mermiler.push({ mermi, guc, sira });
+    if (guc.guc >= BUYUK_GUC_ESIGI) this.anlar.push({ tur: "atis", yaren, hedef: rakip, yol: mermi });
     const orta = yaren.govdeOrtasi;
     const ileri = yaren.yaricap + 0.3;
     const yon = Math.atan2(rakip.x - yaren.x, rakip.z - yaren.z);
     parlama(this.sahne, orta.x + Math.sin(yon) * ileri, orta.y, orta.z + Math.cos(yon) * ileri, efekt.iz, 0.9 * yaren.olcek);
-    ses.gucAtisi(efekt.bicim);
+    ses.konumda(yaren.x, yaren.z, () => ses.gucAtisi(efekt.bicim));
   }
 
   /** Darbenin görünen ve duyulan yanı: ışık, kıvılcım, şok halkası, toz, geri savrulma. */
-  private darbeEfekti(saldiran: Yaren, hedef: Yaren, carpan: number, guc: GucTanimi | null, bayildi: boolean): void {
+  private darbeEfekti(saldiran: Yaren, hedef: Yaren, carpan: number, guc: GucTanimi | null, bayildi: boolean, darbe: Darbe | null): void {
     const orta = hedef.govdeOrtasi;
     const zemin = hedef.model.kok.position.y;
     const dx = hedef.x - saldiran.x;
@@ -395,15 +569,33 @@ export class Dovus {
     // İri yaren darbeyle daha az savrulur.
     const agirlik = 1 / Math.max(1, Math.sqrt(hedef.yaricap / 0.4));
 
+    const hedefTarafi = this.taraflar.find((aday) => aday.yaren === hedef);
+
     if (!guc) {
       // Darbe, iki yarenin arasında, hedefin saldırana bakan yüzünde patlar.
       const x = orta.x - yonX * hedef.yaricap * 0.7;
       const z = orta.z - yonZ * hedef.yaricap * 0.7;
-      parlama(this.sahne, x, orta.y, z, [1, 0.97, 0.85], 0.55 * boy);
-      patlama(this.sahne, x, orta.y, z, [1, 0.96, 0.8], 10, 0.8);
-      hedef.model.sarsil(bayildi ? 1.8 : 1);
-      hedef.savrul(yonX, yonZ, VURUS_SAVURMASI * (bayildi ? 1.6 : 1) * agirlik);
-      ses.vurus();
+      const hamle = darbe?.hamle ?? "atil";
+      const agir = hamle === "ezme" || hamle === "dalis";
+      const irilik = kistir(saldiran.yaricap / 0.4, 0.8, 2.6);
+      parlama(this.sahne, x, orta.y, z, [1, 0.97, 0.85], 0.55 * Math.max(boy, irilik * 0.8));
+      patlama(this.sahne, x, orta.y, z, [1, 0.96, 0.8], 10, 0.8 * Math.sqrt(irilik));
+      if (hamle === "pence") {
+        penceIzi(this.sahne, x - yonX * 0.1, orta.y, z - yonZ * 0.1, Math.atan2(yonX, yonZ), darbe?.yan ?? 1, 0.7 * irilik);
+      } else if (agir) {
+        halka(this.sahne, hedef.x, zemin + 0.12, hedef.z, [0.95, 0.88, 0.72], hedef.yaricap + 0.5 * irilik, 0.36);
+        toz(this.sahne, hedef.x, zemin, hedef.z, 14, irilik * 0.8);
+      } else if (hamle === "kuyruk") {
+        kivilcim(this.sahne, x, orta.y, z, [1, 0.94, 0.7], 14, 0.7 * Math.sqrt(irilik));
+      }
+      const siddet = (agir ? 1.3 : 1) * (bayildi ? 1.8 : 1);
+      hedef.model.sarsil(siddet, yonX, yonZ);
+      hedef.model.parla();
+      // İri saldıran hafif hedefi yerden keser.
+      const oran = saldiran.yaricap / hedef.yaricap;
+      if (bayildi || agir || oran > 1.6) hedef.sicra(kistir(1.4 + oran * 0.7, 1.6, 3.6) * (bayildi ? 1.25 : 1));
+      hedef.savrul(yonX, yonZ, VURUS_SAVURMASI * siddet * agirlik * kistir(oran, 0.8, 1.5));
+      ses.konumda(hedef.x, hedef.z, () => ses.vurus(hamle, saldiran.boy));
     } else {
       const efekt: GucEfekti = guc.efekt;
       const etkili = carpan > 1;
@@ -412,25 +604,38 @@ export class Dovus {
         (etkili ? 1.35 : carpan < 1 ? 0.7 : 1) * (0.7 + saldiran.gucCarpani * 0.3) * kistir(guc.guc / 15, 0.45, 1.5);
       parlama(this.sahne, orta.x, orta.y, orta.z, [1, 1, 0.95], 0.8 * siddet * boy);
       parlama(this.sahne, orta.x, orta.y, orta.z, efekt.iz, 1.25 * siddet * boy);
-      kivilcim(this.sahne, orta.x, orta.y, orta.z, efekt.iz, Math.round(34 * siddet), siddet);
-      kivilcim(this.sahne, orta.x, orta.y, orta.z, efekt.renk, Math.round(18 * siddet), siddet * 0.8);
+      kivilcim(this.sahne, orta.x, orta.y, orta.z, efekt.iz, Math.round(22 * siddet), siddet);
+      const element = saldiran.tur.element;
+      const buyuk = guc.guc >= BUYUK_GUC_ESIGI;
+      elementCarpmasi(this.sahne, element, hedef, this.vurulanYer(hedef), siddet, agir);
+      if (agir && carpan >= 1 && !bayildi) elementKalintisi(this.sahne, element, hedef, buyuk ? 2.4 : 1.4);
       if (agir) {
         halka(this.sahne, hedef.x, zemin + 0.12, hedef.z, efekt.renk, (1.5 + hedef.yaricap) * siddet, 0.42);
         if (etkili) halka(this.sahne, hedef.x, zemin + 0.18, hedef.z, [1, 1, 1], (2.3 + hedef.yaricap) * siddet, 0.6);
         toz(this.sahne, hedef.x, zemin, hedef.z, 14, boy * 1.2);
       }
-      hedef.model.sarsil(2 * siddet);
+      hedef.model.sarsil(2 * siddet, yonX, yonZ);
+      hedef.model.parla(ELEMENT_IZI[element], agir ? 2.6 : 0.8);
       hedef.savrul(yonX, yonZ, GUC_SAVURMASI * siddet * agirlik);
-      const taraf = this.taraflar.find((aday) => aday.yaren === hedef);
+      if (agir) hedef.sicra((buyuk ? 5 : 3.2) * Math.min(1.3, siddet) * agirlik);
+      const taraf = hedefTarafi;
       if (taraf && agir && carpan >= 1) {
         // Ağır darbe hedefin topladığı gücü dağıtır ve onu sersemletir.
         taraf.sersem = SERSEMLIK_SURESI * (etkili ? 1.3 : 1);
+        hedef.model.sersemlet(taraf.sersem + 0.4);
+        hedef.model.hamleyiKes();
+        taraf.mesgul = 0;
+        taraf.atis = null;
+        this.darbeleriSil(taraf);
         if (taraf.topluyor) {
           taraf.topluyor = false;
           hedef.model.toplamayiKes();
         }
       }
-      ses.gucCarpmasi(etkili ? "etkili" : carpan < 1 ? "zayif" : "olagan");
+      ses.konumda(hedef.x, hedef.z, () => {
+        ses.gucCarpmasi(etkili ? "etkili" : carpan < 1 ? "zayif" : "olagan", element, agir);
+        if (agir && carpan >= 1 && !bayildi) ses.kukreme(hedef.boy, "aci");
+      });
     }
     if (bayildi) {
       toz(this.sahne, hedef.x, zemin, hedef.z, 18, boy * 1.5);
@@ -438,10 +643,29 @@ export class Dovus {
     }
   }
 
+  /** Hedefin ayak bastığı yer ve ölçüleri; element efektleri buraya kurulur. */
+  private vurulanYer(hedef: Yaren): Vurulan {
+    const { arazi } = this.dunya;
+    const { x, z } = hedef;
+    const su = arazi.yukseklik(x, z) < SU_SEVIYESI;
+    const egim = (dx: number, dz: number): number =>
+      su ? 0 : (arazi.yukseklik(x + dx, z + dz) - arazi.yukseklik(x - dx, z - dz)) / 2;
+    return {
+      x,
+      z,
+      zemin: Math.max(arazi.yukseklik(x, z), SU_SEVIYESI),
+      orta: hedef.govdeOrtasi.y,
+      yaricap: hedef.yaricap,
+      egimX: egim(1, 0),
+      egimZ: egim(0, 1),
+    };
+  }
+
   /**
    * @param guc Hasarı veren güç; null ise temel vuruştur.
+   * @param darbe Temel vuruşsa hangi hamleyle, hangi yandan vurulduğu.
    */
-  private hasarVer(saldiran: Yaren, hedef: Yaren, deger: number, guc: GucTanimi | null): void {
+  private hasarVer(saldiran: Yaren, hedef: Yaren, deger: number, guc: GucTanimi | null, darbe: Darbe | null = null): void {
     if (hedef.baygin || this.bitti) return;
     const saldiranOzellik = ozellikler(saldiran.birey.tur, saldiran.birey.seviye);
     const hedefOzellik = ozellikler(hedef.birey.tur, hedef.birey.seviye);
@@ -456,7 +680,7 @@ export class Dovus {
       oynaklik: this.rastgele(),
     });
     const bayildi = hasarUygula(hedef.birey, miktar);
-    this.darbeEfekti(saldiran, hedef, carpan, guc, bayildi);
+    this.darbeEfekti(saldiran, hedef, carpan, guc, bayildi, darbe);
     const bize = hedef !== this.rakip;
     // Rakip, kendisine güçle vuran yarene dönebilir.
     const rakipTarafi = this.taraflar.find((taraf) => !taraf.bizden);
@@ -471,6 +695,7 @@ export class Dovus {
       carpan,
       gucle: guc !== null,
       agir: guc !== null && guc.guc >= AGIR_GUC_ESIGI,
+      buyuk: guc !== null && guc.guc >= BUYUK_GUC_ESIGI,
       bayiltti: bayildi,
       bize,
     });
@@ -486,7 +711,9 @@ export class Dovus {
     // Bayılan yaren dövüşten düşer; yönetilen oysa sıradaki destek yönetimi devralır.
     const sira = this.taraflar.findIndex((taraf) => taraf.yaren === hedef);
     if (sira >= 0) {
+      this.darbeleriSil(this.taraflar[sira]!);
       this.taraflar[sira]!.yaren.model.toplamayiKes();
+      hedef.model.dovuste = false;
       this.taraflar.splice(sira, 1);
     }
     const kalanlar = this.taraflar.filter((taraf) => taraf.bizden);
