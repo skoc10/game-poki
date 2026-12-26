@@ -41,6 +41,8 @@ import { DovusKamerasi } from "./dovusKamerasi";
 import type { Girdi } from "./girdi";
 import type { TakipKamerasi } from "./kamera";
 import { isiyanRenk } from "./malzeme";
+import { parcayaUzaklik } from "./matematik";
+import { yanindaYurur, yoldasYeri, type YoldasYani } from "../kurallar/yoldasYeri";
 import { ses } from "./ses";
 import { yarenSesi } from "./yarenSesi";
 import { akis } from "./zamanAkisi";
@@ -148,6 +150,8 @@ export class Macera {
   private readonly danisman: Danisman;
   /** Dövüşün kamera açılarını ve ağır çekimlerini seçen yönetmen. */
   private readonly yonetmen: DovusKamerasi;
+  /** İri yoldaşın eğitmenin hangi yanında yürüdüğü. */
+  private readonly yoldasYani: YoldasYani = { yon: 0, yan: 1 };
   /** Son dövüşülen yaren; bayılıp yere düşerken de izlenir. */
   private sonRakip: Yaren | null = null;
 
@@ -253,7 +257,7 @@ export class Macera {
     this.yaban.ilerlet(dt, this.egitmen);
     this.salinOnundenCekil();
     this.halk.guncelle(dt, this.zaman, this.egitmen, this.dovus?.rakip ?? null);
-    this.yoldas?.guncelle(dt, this.denizcilik.binili ? this.denizcilik.yanYeri : this.egitmen);
+    this.yoldas?.guncelle(dt, this.yoldasinLideri());
     this.binicilik.otur(dt);
     this.denizcilik.guncelle(dt, oynaniyor && this.koleksiyon.sayi > 0);
     this.kadrajiAyarla();
@@ -743,6 +747,16 @@ export class Macera {
     }
   }
 
+  /** Yoldaşın izleyeceği nokta: ufaklar eğitmenin ardından, iriler yanından yürür. */
+  private yoldasinLideri(): { x: number; z: number } {
+    if (this.denizcilik.binili) return this.denizcilik.yanYeri;
+    const { yoldas, egitmen } = this;
+    if (!yoldas || !yanindaYurur(yoldas.boy, yoldas.yaricap)) return egitmen;
+    const yer = yoldasYeri(this.yoldasYani, egitmen, this.kamera.sapma, yoldas);
+    // Yanı ağaç, duvar ya da kayayla kapalıysa eğitmenin geçtiği yoldan gelir.
+    return this.dunya.engeller.parcaKesiyorMu(egitmen.x, egitmen.z, yer.x, yer.z) ? egitmen : yer;
+  }
+
   /** Dövüşenleri kameraya bildirir; dövüş bitince sahne bir süre daha düşende kalır, sonra kamera oyuncuya döner. */
   private kadrajiAyarla(): void {
     const dovus = this.dovus;
@@ -752,22 +766,35 @@ export class Macera {
       return;
     }
     const { bizim, rakip } = dovus;
-    const a = bizim.govdeOrtasi;
-    const b = rakip.govdeOrtasi;
-    const ara = Math.hypot(b.x - a.x, b.z - a.z);
-    const iri = Math.max(bizim.boy, rakip.boy, bizim.yaricap * 2, rakip.yaricap * 2);
-    // İri olan ekranda daha çok yer tutar; orta nokta ona doğru kayar.
-    const pay = rakip.boy / (bizim.boy + rakip.boy);
-    const oran = 0.5 + (pay - 0.5) * 0.35;
+    const bizimki = bizim.kadrajGovdesi;
+    const onunki = rakip.kadrajGovdesi;
+    const { arazi, engeller } = this.dunya;
+    const egitmen = this.egitmen;
     this.kamera.dovusKadraji = {
-      x: a.x + (b.x - a.x) * oran,
-      y: a.y + (b.y - a.y) * oran,
-      z: a.z + (b.z - a.z) * oran,
-      cap: Math.max(iri * 1.15, ara + bizim.yaricap + rakip.yaricap),
-      eksen: Math.atan2(b.x - a.x, b.z - a.z),
-      donebilir: this.egitmen.hiz < 0.5,
+      govdeler: [bizimki, onunki],
+      donebilir: egitmen.hiz < 0.5,
+      engelli: (x, y, z) => {
+        let engel = engeller.carpiyorMu(x, z, 1) ? 0.5 : 0;
+        for (const govde of [bizimki, onunki]) {
+          // Görüş çizgisi gövdenin kenarında biter; yarenin dibindeki kaya engel sayılmaz.
+          const ara = Math.hypot(x - govde.x, z - govde.z);
+          const uc = Math.min(0.9, (govde.en + 0.3) / Math.max(0.1, ara));
+          const gx = govde.x + (x - govde.x) * uc;
+          const gz = govde.z + (z - govde.z) * uc;
+          if (engeller.parcaKesiyorMu(x, z, gx, gz)) engel += 0.4;
+          if (parcayaUzaklik(egitmen.x, egitmen.z, x, z, gx, gz) < 0.9) engel += 0.25;
+          for (const t of [0.2, 0.4, 0.6, 0.8, 1]) {
+            if (arazi.yukseklik(gx + (x - gx) * t, gz + (z - gz) * t) + 0.25 > govde.y + (y - govde.y) * t) {
+              engel += 0.4;
+              break;
+            }
+          }
+        }
+        return Math.min(1, engel);
+      },
     };
-    this.yaban.dovusAlani = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: 6.5 + iri };
+    const iri = Math.max(bizim.boy, rakip.boy, bizim.yaricap * 2, rakip.yaricap * 2);
+    this.yaban.dovusAlani = { x: (bizimki.x + onunki.x) / 2, z: (bizimki.z + onunki.z) / 2, r: 6.5 + iri };
   }
 
   private dovusBitti(dovus: Dovus): void {

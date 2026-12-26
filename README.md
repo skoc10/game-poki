@@ -36,6 +36,9 @@ Tasarımın tamamı ve yol haritası: [docs/oyun-plani.md](docs/oyun-plani.md)
 - **Yaşayan dünya:** gece ve gündüz (16 dakikada bir gün; güneş, ay, yıldızlar, gün batımı), esip dinen rüzgârda sallanan ağaçlar ve otlar, dalgalanan ve kıyıda köpüren su, yer ve saate göre değişen deniz, yaprak, kuş, martı, baykuş ve cırcır böceği sesleri.
 - **Dört uzak ada:** Köz Adası (yanardağ), Kırağı Adası (kar), Koru Adası (orman) ve Boran Kayalıkları. Salla, uçarak ya da yüzerek gidilir.
 - **Yedi yeni yaren:** Lavhan, Közanka, Kırmamut, Gökbal (devler), Dalgeyik ve Kılıçay (binilen sürüler), Pırtık (alfa; Ayazejder'e dönüşür). İlk Dalgeyik sürüsü Çayırova'dadır.
+- **Yeni yaren görünümleri:** 36 biçimin hepsi baştan modellendi. Gövdeler tek parça ve organiktir; kürk, pul, tüy, kaya, kabuk ve deri kendi dokusuyla görünür. Evrilen yarenin yalnızca boyu değil, gövde oranları da değişir.
+- **Gerçekçi boylar:** ufak yarenler tilki, kirpi ya da su samuru kadardır; devler eğitmenin iki katını aşar, kanatlıların kanat açıklığı gövdelerinden geniştir. Boylar gerçek hayvanlara bakılarak metreyle verilmiştir.
+- **Dövüş kamerası:** iki yareni birlikte ve yandan kadraja alır, uzaklığını boylarına göre ayarlar, devlere alçaktan bakar; ağaç, tepe ya da eğitmen araya girince yer değiştirir. Fareyi oynatınca denetim oyuncuya geçer. İri yoldaşlar da artık eğitmenin arkasından değil yanından yürür, önünü kapatmaz.
 
 Sıradaki aşama A6: savaş derinliği (dört güç, enerji, kaçınma).
 
@@ -97,7 +100,7 @@ Ardından tarayıcıda `http://localhost:5173` adresini aç.
 src/
   cekirdek/    oyun döngüsü, macera akışı (hedef, dövüş, yakalama, arena), girdi, kamera, dövüş sahneleri, binicilik, denizcilik, danışman, yaren sesleri, çevre sesleri, matematik
   dunya/       arazi, çarpışma, hareket kuralları, bitki ve süs yerleşimi, ev ve arena düzeni, model yükleme, gökyüzü ve gün, rüzgâr, deniz ve su yüzeyi, Usta Ocağı
-  varliklar/   eğitmen, yaren ve yaren modeli üreticisi, sal, yabanıl yaren sürüleri, obaların ve arenaların kişileri
+  varliklar/   eğitmen, yaren, yaren gövdesini yontan üretici ve yüzey dokuları, sal, yabanıl yaren sürüleri, obaların ve arenaların kişileri
   savas/       dövüş, güç mermileri ve büyük güçler, Yuva Kristali atışı, parçacık ve element efektleri
   veri/        elementler, yaren türleri (görünümleri dahil), yaşam alanları, obalar ve arenalar, çevre modeli kataloğu
   kurallar/    görüntüden bağımsız oyun kuralları: element çarkı, seviye ve deneyim, hasar, yakalama, koleksiyon, sürü, arena, sal, yarenlerin sözleri
@@ -110,7 +113,7 @@ indirilenler/  indirilen hazır model paketlerinin arşivleri (depoya girmez)
 
 Arazi yüksekliği, çarpışma, hareket, oda düzeni, bitki ve süs yerleşimi, ev ve arena düzeni, model dosyası okuma, element çarkı, seviye, hasar, yakalama, koleksiyon, sürü, arena, sal, dalga, gün ve seslenme kuralları görüntüden bağımsız yazılmıştır ve `*.test.ts` dosyalarıyla sınanır.
 
-Yarenler hazır model değildir: her türün görünümü `src/veri/yarenler.ts` ve `src/veri/yabanilYarenler.ts` içinde parça parça tanımlanır ve oyun açılırken koddan kurulur. Obalardaki kişiler de koddan kurulur.
+Yarenler hazır model değildir: her türün görünümü [src/veri/gorunumler/](src/veri/gorunumler/) içinde parça parça tanımlanır; [src/varliklar/yontu.ts](src/varliklar/yontu.ts) bu parçaları birbirine kaynatıp tek bir gövde yontar. İş, oyun açılırken ayrı iş parçacıklarında yapılır: önce uzaktan görünen sade gövdeler, ardından ayrıntılılar. Kürk, pul, tüy ve kaya dokularını [src/varliklar/yarenYuzeyi.ts](src/varliklar/yarenYuzeyi.ts) çizer. Obalardaki kişiler de koddan kurulur.
 
 ## Çevre modelleri
 

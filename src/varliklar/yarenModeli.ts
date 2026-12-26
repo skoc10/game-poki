@@ -1,20 +1,22 @@
 import {
-  Color4,
-  MeshBuilder,
+  Bone,
+  BoundingInfo,
+  Matrix,
+  Mesh,
+  Quaternion,
+  Skeleton,
   TransformNode,
   Vector3,
-  VertexBuffer,
-  type AbstractMesh,
-  type Mesh,
   type Scene,
   type ShadowGenerator,
 } from "@babylonjs/core";
-import { birlestir, boya } from "../cekirdek/ag";
-import { duzRenk, isiyanRenk, kenarIsigi } from "../cekirdek/malzeme";
 import { kistir, yumusatma } from "../cekirdek/matematik";
 import { akis } from "../cekirdek/zamanAkisi";
-import type { EklemAdi, Parca, YarenGorunumu, YarenTuru } from "../veri/yarenler";
+import { kademeGorunumu } from "../veri/kademeGorunumu";
+import { EBEVEYN, type EklemAdi, type YarenGorunumu, type YarenTuru } from "../veri/yarenTuru";
 import { binekYeri } from "../kurallar/binek";
+import { yarenMalzemeleri, type YuzeyDegerleri } from "./yarenYuzeyi";
+import { govdeHazirla, hazirGovde, oneAl, type GovdeHali, type HazirGovde } from "./yontuDeposu";
 import { DURUS, HAMLELER, hamlePozu, hamleSuresi, type HamleTuru, type Poz } from "./hamleler";
 
 /** Darbe sarsılmasının süresi (saniye); ağır darbede uzar. */
@@ -38,126 +40,24 @@ export function dusmeEgrisi(t: number): number {
   return 1 - Math.sin(((t - 0.76) / 0.24) * Math.PI) * 0.07;
 }
 
-const EKLEM_ADLARI: ReadonlyArray<EklemAdi> = [
-  "govde",
-  "bas",
-  "kuyruk",
-  "onSol",
-  "onSag",
-  "arkaSol",
-  "arkaSag",
-  "kanatSol",
-  "kanatSag",
-  "ozel",
-];
-
-/** Parçanın birim boyutlu ham ağını oluşturur; boyut, konum ve dönüş sonradan verilir. */
-function hamAg(sahne: Scene, ad: string, parca: Parca): Mesh {
-  switch (parca.sekil) {
-    case "kure":
-      return MeshBuilder.CreateIcoSphere(ad, { radius: 0.5, subdivisions: 2, flat: false }, sahne);
-    case "kutu":
-      return MeshBuilder.CreateBox(ad, { size: 1 }, sahne);
-    case "silindir":
-      return MeshBuilder.CreateCylinder(ad, { height: 1, diameter: 1, tessellation: parca.kenar ?? 8 }, sahne);
-    case "koni":
-      return MeshBuilder.CreateCylinder(
-        ad,
-        { height: 1, diameterBottom: 1, diameterTop: 0, tessellation: parca.kenar ?? 6 },
-        sahne,
-      );
-  }
-}
-
-function parcaAgi(sahne: Scene, ad: string, parca: Parca): Mesh {
-  const ag = hamAg(sahne, ad, parca);
-  ag.scaling.set(parca.boyut[0], parca.boyut[1], parca.boyut[2]);
-  ag.position.set(parca.konum[0], parca.konum[1], parca.konum[2]);
-  if (parca.donus) ag.rotation.set(parca.donus[0], parca.donus[1], parca.donus[2]);
-  return ag;
-}
-
-/** Bir türün, eklemlerine göre birleştirilmiş ağları. Kendileri çizilmez; yarenler bunların kopyasını kullanır. */
-interface Sablon {
-  eklem: EklemAdi;
-  ag: Mesh;
-}
-
-const sablonlar = new WeakMap<Scene, Map<string, Sablon[]>>();
-
-/** Türün şablon ağlarını kurar; aynı tür ikinci kez istenirse hazır olanı verir. */
-function sablonAl(sahne: Scene, tur: YarenTuru): Sablon[] {
-  let sahneninkiler = sablonlar.get(sahne);
-  if (!sahneninkiler) {
-    sahneninkiler = new Map();
-    sablonlar.set(sahne, sahneninkiler);
-  }
-  const hazir = sahneninkiler.get(tur.kimlik);
-  if (hazir) return hazir;
-
-  const gorunum = tur.gorunum;
-  const renk = (ad: string): readonly [number, number, number] => {
-    const bulunan = gorunum.renkler[ad];
-    if (!bulunan) throw new Error(`${tur.ad} görünümünde "${ad}" adlı renk yok`);
-    return bulunan;
-  };
-  const govdeMalzemesi = kenarIsigi(duzRenk(sahne, "yarenMalzemesi", 1, 1, 1), 0.24);
-  const sablon: Sablon[] = [];
-  const ekle = (eklem: EklemAdi, ag: Mesh): void => {
-    ag.isVisible = false;
-    ag.isPickable = false;
-    sablon.push({ eklem, ag });
-  };
-  for (const ad of EKLEM_ADLARI) {
-    if (!gorunum.eklemler[ad]) continue;
-    const parcalar = gorunum.parcalar.filter((parca) => (parca.eklem ?? "govde") === ad);
-
-    // Işımayan parçalar köşe rengiyle boyanıp tek ağda birleşir.
-    const boyali = parcalar
-      .filter((parca) => !parca.isiyan)
-      .map((parca, i) => boya(parcaAgi(sahne, `${ad}${i}`, parca), renk(parca.renk)));
-    // Koyu gözlerin üst köşesine küçük bir ışık konur; bakışa canlılık verir.
-    parcalar
-      .filter((parca) => !parca.isiyan && parca.renk === "goz" && parca.sekil === "kure" && parca.konum[0] !== 0)
-      .forEach((goz, i) => {
-        const isik: Parca = {
-          sekil: "kure",
-          boyut: [goz.boyut[0] * 0.38, goz.boyut[1] * 0.34, goz.boyut[2] * 0.6],
-          konum: [goz.konum[0] + goz.boyut[0] * 0.12, goz.konum[1] + goz.boyut[1] * 0.2, goz.konum[2] + goz.boyut[2] * 0.42],
-          renk: goz.renk,
-        };
-        boyali.push(boya(parcaAgi(sahne, `${ad}GozIsigi${i}`, isik), [1, 1, 1]));
-      });
-    if (boyali.length > 0) {
-      const ag = birlestir(`yaren-${tur.kimlik}-${ad}-ag`, boyali, govdeMalzemesi);
-      ag.receiveShadows = true;
-      // Her kopyanın kendi renk çarpanı vardır: darbe parlaması ve element izi.
-      ag.registerInstancedBuffer(VertexBuffer.ColorInstanceKind, 4);
-      ag.instancedBuffers[VertexBuffer.ColorInstanceKind] = new Color4(1, 1, 1, 1);
-      ekle(ad, ag);
-    }
-
-    // Işıyan parçalar kendi malzemeleriyle ayrı kalır.
-    parcalar
-      .filter((parca) => parca.isiyan)
-      .forEach((parca, i) => {
-        const r = renk(parca.renk);
-        const ag = parcaAgi(sahne, `yaren-${tur.kimlik}-${ad}-isik${i}`, parca);
-        ag.convertToFlatShadedMesh();
-        // Konumu, dönüşü ve ölçeği köşelere işlenir ki kopyaları ekleme doğrudan bağlanabilsin.
-        ag.bakeCurrentTransformIntoVertices();
-        ag.material = isiyanRenk(sahne, `yaren-${tur.kimlik}-${parca.renk}`, r[0], r[1], r[2]);
-        ekle(ad, ag);
-      });
-  }
-  sahneninkiler.set(tur.kimlik, sablon);
-  return sablon;
-}
+/** Kürk telleri bu uzaklıktan sonra çizilmez; yarenin boyuyla artar (metre). */
+const KURK_MESAFESI = 11;
+/** Bundan uzaktaki yaren sade gövdesiyle çizilir (metre); iri olan daha uzağa kadar ayrıntılıdır. */
+const SADE_MESAFESI = 15;
+/** Kapalı sağ kanadın duruşu: kol geriye ve biraz aşağı, kanadın üst yüzü dışarı bakar. */
+const KAPALI = Quaternion.RotationQuaternionFromAxis(
+  new Vector3(0.1, -0.52, -0.85).normalize(),
+  new Vector3(0.995, 0.052, 0.085).normalize(),
+  new Vector3(0, -0.853, 0.522).normalize(),
+);
+const ACIK = new Quaternion();
+/** Ayaklar saniyede bundan sık yere basmaz (radyan/saniye). */
+const EN_SIK_ADIM = 17;
 
 /**
- * Bir yaren türünün veriden kurulan modeli ve canlandırması. Her eklemin
- * parçaları tek ağda birleştirilir ve türün bütün yarenleri bu ağların
- * kopyasını kullanır; böylece kalabalık bir sürü de birkaç çizimde çizilir.
+ * Bir yaren türünün veriden yontulan modeli ve canlandırması. Gövde tek
+ * parçadır; eklemler onu bir iskelet gibi büker, omuz ve diz kırılmadan esner.
+ * Türün aynı kademedeki bütün yarenleri tek bir geometriyi paylaşır.
  */
 export class YarenModeli {
   /** Modelin kökü: ayakların bastığı nokta. */
@@ -209,63 +109,137 @@ export class YarenModeli {
   private izKalan = 0;
   private izSuresi = 1;
   private renkTemiz = true;
-  private readonly boyali: AbstractMesh[] = [];
-  private readonly renk = new Color4(1, 1, 1, 1);
+  private readonly yuzey: YuzeyDegerleri = { renk: { r: 1, g: 1, b: 1 }, kurkBoyu: 0, siklik: 1 };
 
   private readonly eklemler: Partial<Record<EklemAdi, TransformNode>> = {};
-  private readonly aglar: AbstractMesh[] = [];
+  private iskelet: Skeleton | null = null;
+  private govdeAgi: Mesh | null = null;
+  private kurkAgi: Mesh | null = null;
+  private uzakAgi: Mesh | null = null;
+  /** Üstündeki gövdenin anahtarı. */
+  private giyilen = "";
+  /** Süren ya da biten son yontma isteğinin anahtarı; eskiyen istek model kurmaz. */
+  private istenen = "";
+  private kaldirildi = false;
   private faz = 0;
+  /** Yürüyüşün ne kadar yerleştiği: 0 duruyor, 1 yürüyor. */
+  private yuruyus = 0;
+  /** Kanatların gövdeye ne kadar katlandığı: 0 açık, 1 kapalı. */
+  private katlama = 1;
   private zaman: number;
 
   /**
    * @param zamanKaymasi Nefes ve kuyruk hareketinin başlangıç anı; sürüdekiler aynı anda kıpırdamasın diye.
    */
-  constructor(sahne: Scene, tur: YarenTuru, golgeler?: ShadowGenerator, zamanKaymasi = 0) {
+  constructor(
+    private readonly sahne: Scene,
+    private readonly tur: YarenTuru,
+    private readonly golgeler?: ShadowGenerator,
+    zamanKaymasi = 0,
+    kademe = 0,
+  ) {
     this.gorunum = tur.gorunum;
     // Yan yana duran yarenler aynı anda nefes almasın.
     this.zaman = tur.ad.length * 1.7 + zamanKaymasi;
     this.kok = new TransformNode(`yaren-${tur.kimlik}`, sahne);
+    this.yuzey.siklik = 1.55 / Math.pow(this.gorunum.boy, 0.75);
 
-    // Eklem ağacı: gövde köke, "ozel" istenen ekleme, diğerleri gövdeye bağlanır.
-    for (const ad of EKLEM_ADLARI) {
-      const konum = this.gorunum.eklemler[ad];
-      if (!konum) continue;
+    // Eklem ağacı; konumlar modelin ekseninden üst eklemin eksenine çevrilir.
+    const adlar = (Object.keys(EBEVEYN) as EklemAdi[]).filter((ad) => this.gorunum.eklemler[ad]);
+    for (const ad of adlar) {
       const eklem = new TransformNode(`yaren-${tur.kimlik}-${ad}`, sahne);
-      eklem.position.set(konum[0], konum[1], konum[2]);
+      const yer = this.gorunum.eklemler[ad]!;
+      const ustu = this.ustEklem(ad);
+      const taban = ustu ? this.gorunum.eklemler[ustu]! : [0, 0, 0];
+      eklem.parent = ustu ? this.eklemler[ustu]! : this.kok;
+      eklem.position.set(yer[0] - taban[0]!, yer[1] - taban[1]!, yer[2] - taban[2]!);
       this.eklemler[ad] = eklem;
     }
-    const govde = this.eklemler.govde!;
-    govde.parent = this.kok;
-    for (const ad of EKLEM_ADLARI) {
-      const eklem = this.eklemler[ad];
-      if (!eklem || ad === "govde") continue;
-      const ebeveyn = ad === "ozel" ? (this.gorunum.ozel?.ebeveyn ?? "govde") : "govde";
-      eklem.parent = this.eklemler[ebeveyn] ?? govde;
-    }
-    // "ozel" eklemi başka bir ekleme bağlıysa konumu da ona göre olmalı.
-    const ozel = this.eklemler.ozel;
-    const ozelEbeveyni = this.gorunum.ozel?.ebeveyn;
-    if (ozel && ozelEbeveyni && ozelEbeveyni !== "govde") {
-      const ebeveynKonumu = this.gorunum.eklemler[ozelEbeveyni];
-      if (ebeveynKonumu) {
-        ozel.position.x -= ebeveynKonumu[0];
-        ozel.position.y -= ebeveynKonumu[1];
-        ozel.position.z -= ebeveynKonumu[2];
-      }
-    }
+    this.bicimle(kademe);
+  }
 
-    for (const { eklem, ag } of sablonAl(sahne, tur)) {
-      const kopya = ag.createInstance(ag.name);
-      kopya.parent = this.eklemler[eklem] ?? govde;
-      kopya.isPickable = false;
-      this.aglar.push(kopya);
-      if (ag.instancedBuffers?.[VertexBuffer.ColorInstanceKind]) {
-        kopya.instancedBuffers[VertexBuffer.ColorInstanceKind] = this.renk;
-        this.boyali.push(kopya);
-      }
-    }
+  /** Eklemin, bu türde bulunan en yakın üst eklemi; gövde için null. */
+  private ustEklem(ad: EklemAdi): EklemAdi | null {
+    if (ad === "govde") return null;
+    let ustu: EklemAdi | null = ad === "ozel" ? (this.gorunum.ozel?.ebeveyn ?? "govde") : EBEVEYN[ad];
+    while (ustu && !this.gorunum.eklemler[ustu]) ustu = EBEVEYN[ustu];
+    return ustu ?? "govde";
+  }
 
-    if (golgeler) for (const ag of this.aglar) golgeler.addShadowCaster(ag);
+  /** Modele, evrim kademesinin gövdesini giydirir. Gövde hazır değilse yontulunca görünür. */
+  bicimle(kademe: number): void {
+    const anahtar = `${this.tur.kimlik}-${kademe}`;
+    if (anahtar === this.istenen) return;
+    this.istenen = anahtar;
+    for (const hal of ["sade", "yakin"] as const) {
+      const hazir = hazirGovde(this.sahne, anahtar, hal);
+      if (hazir) {
+        this.giydir(anahtar, hal, hazir);
+        continue;
+      }
+      void govdeHazirla(this.sahne, anahtar, hal, kademeGorunumu(this.gorunum, kademe)).then((govde) => {
+        if (!this.kaldirildi && this.istenen === anahtar) this.giydir(anahtar, hal, govde);
+      });
+    }
+  }
+
+  /** Gövdesi henüz yontulmadıysa sıranın önüne alır; görünmek üzere olan yaren beklemez. */
+  hizlandir(): void {
+    if (!this.govdeAgi) oneAl(this.istenen);
+  }
+
+  private giydir(anahtar: string, hal: GovdeHali, govde: HazirGovde): void {
+    if (this.giyilen !== anahtar) {
+      this.giyilen = anahtar;
+      for (const ag of [this.govdeAgi, this.kurkAgi, this.uzakAgi]) ag?.dispose();
+      this.govdeAgi = this.kurkAgi = this.uzakAgi = null;
+    }
+    if (!this.iskelet) this.iskelet = this.iskeletKur(govde.eklemler);
+    const { deri, kurk } = yarenMalzemeleri(this.sahne);
+    const kur = (ad: string, geometri: HazirGovde["geometri"], malzeme: typeof deri): Mesh => {
+      const ag = new Mesh(ad, this.sahne);
+      geometri.applyToMesh(ag);
+      ag.material = malzeme;
+      ag.skeleton = this.iskelet;
+      ag.parent = this.kok;
+      ag.isPickable = false;
+      ag.receiveShadows = true;
+      ag.metadata = { yuzey: this.yuzey };
+      // Kanat açınca, sıçrayınca gövde durağan kutusunun dışına taşar.
+      const pay = this.gorunum.yaricap * 0.9;
+      ag.setBoundingInfo(
+        new BoundingInfo(new Vector3(govde.enAz[0] - pay, govde.enAz[1] - pay * 0.6, govde.enAz[2] - pay), new Vector3(govde.enCok[0] + pay, govde.enCok[1] + pay, govde.enCok[2] + pay)),
+      );
+      return ag;
+    };
+    const ag = kur(`${this.kok.name}-${hal}`, govde.geometri, deri);
+    this.golgeler?.addShadowCaster(ag, false);
+    if (hal === "sade") this.uzakAgi = ag;
+    else {
+      this.govdeAgi = ag;
+      this.kurkAgi = govde.kurk ? kur(`${this.kok.name}-kurk`, govde.kurk, kurk) : null;
+    }
+    this.kurkle();
+  }
+
+  private iskeletKur(adlar: readonly EklemAdi[]): Skeleton {
+    const iskelet = new Skeleton(this.kok.name, this.kok.name, this.sahne);
+    // Az kemikli gövdelerde matrisler dokuya yazılmadan, doğrudan gönderilir.
+    iskelet.useTextureToStoreBoneMatrices = false;
+    const kemikler = new Map<EklemAdi, Bone>();
+    for (const ad of adlar) {
+      const eklem = this.eklemler[ad]!;
+      const ustu = this.ustEklem(ad);
+      const yer = this.gorunum.eklemler[ad]!;
+      const taban = ustu ? this.gorunum.eklemler[ustu]! : [0, 0, 0];
+      const kemik = new Bone(ad, iskelet, ustu ? kemikler.get(ustu)! : null, Matrix.Translation(yer[0] - taban[0]!, yer[1] - taban[1]!, yer[2] - taban[2]!));
+      kemik.linkTransformNode(eklem);
+      kemikler.set(ad, kemik);
+    }
+    // Gölgelendirici kemik sayısına göre derlenir; hepsi eşit sayıda olunca yeni bir
+    // tür göründüğünde derleme beklenmez.
+    for (let i = adlar.length; i < Object.keys(EBEVEYN).length; i++) new Bone(`bos-${i}`, iskelet, null, Matrix.Identity());
+    return iskelet;
   }
 
   /** Adını söylüyor: verilen süre boyunca başını kaldırıp hece hece oynatır. */
@@ -372,8 +346,10 @@ export class YarenModeli {
    */
   canlandir(dt: number, hiz: number): void {
     this.zaman += dt;
+    if (!this.govdeAgi) this.hizlandir();
     const g = this.gorunum;
-    const { govde, bas, kuyruk, onSol, onSag, arkaSol, arkaSag, kanatSol, kanatSag, ozel } = this.eklemler;
+    const { govde, boyun, bas, cene, kuyruk, kuyrukUc, onSol, onSag, arkaSol, arkaSag, ozel } = this.eklemler;
+    const { onSolAlt, onSagAlt, arkaSolAlt, arkaSagAlt, kanatSol, kanatSag, kanatSolUc, kanatSagUc } = this.eklemler;
     if (this.dusme >= 0) {
       this.dusme += dt / DUSME_SURESI;
       this.yatma = dusmeEgrisi(this.dusme);
@@ -404,35 +380,57 @@ export class YarenModeli {
     const tetik = this.dovuste && ayaktaMi && !hamle && !hareketli ? 1 : 0;
     const bitkin = ayaktaMi ? this.yorgunluk : 0;
 
+    // Adım, bacağın boyuna göre atılır: ayak yerde kaymaz, uzun bacaklı yaren ağır ağır yürür.
+    const olcek = this.kok.scaling.x || 1;
+    const bacakBoyu = (g.eklemler.arkaSag ?? g.eklemler.onSag)?.[1] ?? g.boy * 0.45;
+    const tempo = hiz / Math.sqrt(9.81 * bacakBoyu * olcek);
+    const adimAcisi = g.bacakGenligi * kistir(0.6 + tempo * 0.45, 0.6, 1.35);
+    this.yuruyus += ((hareketli ? 1 : 0) - this.yuruyus) * yumusatma(9, dt);
     if (hareketli) {
-      this.faz += dt * hiz * g.adimSikligi;
+      this.faz += dt * Math.min(EN_SIK_ADIM, (hiz * Math.PI) / (2 * bacakBoyu * olcek * Math.sin(Math.max(0.2, adimAcisi))));
     } else {
       // Dururken bacaklar en yakın dik duruşa döner.
       this.faz -= Math.sin(this.faz) * yumusatma(10, dt);
     }
 
-    // Kanatlar: havada geniş ve düzenli çırpılır, yerde yarı kapalı durup arada kıpırdar.
+    // Kanatlar: havada omuzdan çırpılır, ucu gecikerek izler; yerde gövdeye katlanır.
     if (kanatSol && kanatSag) {
       const genlik = g.kanatGenligi ?? 0.5;
       const siklik = g.kanatSikligi ?? 9;
-      const cirpma = havada
-        ? Math.sin(this.zaman * siklik) * genlik + genlik * 0.15
-        : -0.9 * (1 - this.yatma) + Math.sin(this.zaman * 2.3) * 0.05;
-      // Yerde kapalı duran kanatlar hamlede açılır.
-      const acilma = Math.min(1, Math.abs(p.kanat));
-      const hedef = cirpma * (1 - acilma * (havada ? 0.6 : 1)) + p.kanat + gerilme * 0.35;
-      kanatSag.rotation.z = hedef;
-      kanatSol.rotation.z = -hedef;
+      const katlanir = g.kanatKatlanir !== false;
+      const acilma = Math.min(1, Math.abs(p.kanat) * 1.4 + gerilme);
+      const katHedefi = havada || !katlanir ? 0 : 1 - acilma;
+      this.katlama += (katHedefi - this.katlama) * yumusatma(acilma > 0.2 ? 14 : 5, dt);
+      const kat = this.katlama;
+      const vurus = havada ? Math.sin(this.zaman * siklik) * genlik + genlik * 0.12 : Math.sin(this.zaman * 2.3) * 0.04;
+      const z = vurus * (1 - acilma * 0.6) * (1 - kat) + p.kanat + gerilme * 0.35 - (katlanir ? 0 : 0.12 * this.yatma);
+      // Yukarı çekerken kanat ucu içeri kırılır, aşağı vururken gerilir.
+      const uc = havada ? -Math.cos(this.zaman * siklik - 0.5) * genlik * 0.55 : -p.kanat * 0.25;
+      // Kapalı kanat gövdenin yanına yaslanır, telekleri geriye uzanır; sol kanat sağın aynasıdır.
+      Quaternion.RotationYawPitchRollToRef(0, 0, z, ACIK);
+      const q = Quaternion.SlerpToRef(ACIK, KAPALI, kat, (kanatSag.rotationQuaternion ??= new Quaternion()));
+      (kanatSol.rotationQuaternion ??= new Quaternion()).set(q.x, -q.y, -q.z, q.w);
+      kanatSag.scaling.set(1 - kat * 0.38, 1, 1 - kat * 0.3);
+      kanatSol.scaling.copyFrom(kanatSag.scaling);
+      if (kanatSagUc && kanatSolUc) {
+        kanatSagUc.rotation.set(0, -kat * 0.42, uc * (1 - kat));
+        kanatSolUc.rotation.set(0, kat * 0.42, -uc * (1 - kat));
+      }
     }
 
-    // Çapraz bacaklar birlikte hareket eder; havada bacaklar geriye toplanır.
-    const salinim = havada ? 0.5 : Math.sin(this.faz) * g.bacakGenligi * (hareketli ? 1 : 0.3);
+    // Çapraz bacaklar birlikte hareket eder; öne gelen ayak dizden kırılıp yerden kalkar. Havada bacaklar geriye toplanır.
     const sagPence = yan > 0 ? p.pence : 0;
     const solPence = yan > 0 ? 0 : p.pence;
-    if (onSol) onSol.rotation.x = salinim - p.on - solPence;
-    if (onSag) onSag.rotation.x = (havada ? salinim : -salinim) - p.on - sagPence;
-    if (arkaSag) arkaSag.rotation.x = salinim + p.arka;
-    if (arkaSol) arkaSol.rotation.x = (havada ? salinim : -salinim) + p.arka;
+    const bacakla = (ust: TransformNode | undefined, alt: TransformNode | undefined, faz: number, ek: number, pence: number): void => {
+      if (!ust) return;
+      const salinim = Math.sin(faz) * adimAcisi * this.yuruyus;
+      ust.rotation.x = havada ? 0.75 : salinim + ek - pence;
+      if (alt) alt.rotation.x = havada ? 0.5 : Math.max(0, -Math.cos(faz)) * adimAcisi * 1.25 * this.yuruyus + tetik * 0.06 - pence * 0.35 + Math.max(0, p.ezme) * 0.8;
+    };
+    bacakla(onSag, onSagAlt, this.faz + Math.PI, -p.on, sagPence);
+    bacakla(onSol, onSolAlt, this.faz, -p.on, solPence);
+    bacakla(arkaSag, arkaSagAlt, this.faz + 0.45, p.arka, 0);
+    bacakla(arkaSol, arkaSolAlt, this.faz + Math.PI + 0.45, p.arka, 0);
 
     const nefes = Math.sin(this.zaman * (2.1 + bitkin * 2.4 + tetik * 0.8)) * (1 + bitkin * 2.2 + tetik);
     if (govde) {
@@ -442,7 +440,7 @@ export class YarenModeli {
         ? Math.cos(this.zaman * (g.kanatSikligi ?? 9)) * g.ziplama * (this.binekli ? 0.5 : 1.6)
         : 0;
       const ayakta =
-        taban + kanatVurusu + (hareketli ? Math.abs(Math.cos(this.faz)) * g.ziplama : nefes * 0.008 * (0.6 + taban * 0.6));
+        taban + kanatVurusu + (hareketli ? Math.abs(Math.cos(this.faz)) * g.ziplama * Math.min(1.3, 0.4 + tempo) : nefes * 0.008 * (0.6 + taban * 0.6));
 
       // Darbe: önce sert bir savrulma, sonra sönen bir geri yaylanma.
       const kalan = this.sarsinti / this.sarsintiSuresi;
@@ -488,14 +486,39 @@ export class YarenModeli {
         this.darbeZ * darbe * 0.3 +
         sersem * Math.cos(this.zaman * 7) * 0.16 -
         soz * (0.16 + Math.sin(this.zaman * 21) * 0.13);
-      bas.scaling.y = 1 + soz * Math.sin(this.zaman * 21) * 0.05;
-      bas.rotation.y += (kistir(this.basBakisi, -1, 1) - bas.rotation.y) * yumusatma(6, dt);
+      // Boynu olan yaren başını boynuyla birlikte çevirir.
+      const bakis = kistir(this.basBakisi, -1.15, 1.15);
+      const boyunPayi = boyun ? 0.45 : 0;
+      bas.rotation.y += (bakis * (1 - boyunPayi) - bas.rotation.y) * yumusatma(6, dt);
       bas.rotation.z = sersem * Math.sin(this.zaman * 7) * 0.24 - this.darbeX * darbe * 0.25;
+      if (boyun) {
+        boyun.rotation.y += (bakis * boyunPayi - boyun.rotation.y) * yumusatma(5, dt);
+        boyun.rotation.x = (p.bas + gerilme * 0.3 + bitkin * 0.3) * 0.4 + nefes * 0.012 + this.darbeZ * darbe * 0.15 + (hareketli ? Math.sin(this.faz * 2) * 0.04 : 0) - soz * 0.08;
+        bas.rotation.x *= 0.8;
+      }
+      if (cene) {
+        // Ağız konuşurken heceyle, ısırırken darbeye kadar, kükrerken boydan boya açılır.
+        const t = hamle ? hamle.gecen / hamle.sure : 0;
+        const acik =
+          !hamle ? 0 : hamle.tur === "isir" ? Math.sin(Math.min(1, t / HAMLELER.isir.darbe) * Math.PI) * 0.6 : hamle.tur === "kukre" || hamle.tur === "tukur" ? Math.sin(kistir((t - 0.15) / 0.75, 0, 1) * Math.PI) * 0.62 : 0.1;
+        cene.rotation.x = Math.max(acik, soz * (0.24 + Math.sin(this.zaman * 21) * 0.18), darbe * 0.16, gerilme * 0.2, this.yatma * 0.12, bitkin * (0.1 + nefes * 0.015));
+      }
     }
     if (kuyruk) {
       const hizli = hareketli || this.dovuste;
-      kuyruk.rotation.y = Math.sin(this.zaman * (hizli ? 9 : 3.2)) * (hizli ? 0.3 : 0.2) + p.kuyruk * yan;
-      kuyruk.rotation.x = -bitkin * 0.25 + tetik * 0.15;
+      const yuzer = !arkaSag;
+      const siklik = yuzer ? 2.2 + Math.min(5, hiz * 0.9) : hizli ? 5.5 : 2.2;
+      const genlik = yuzer ? 0.16 + Math.min(0.2, hiz * 0.05) : hizli ? 0.2 : 0.13;
+      const dalga = Math.sin(this.zaman * siklik) * genlik;
+      const gecikme = Math.sin(this.zaman * siklik - 0.95) * genlik * 1.5;
+      const eksen = g.kuyrukDikey ? "x" : "y";
+      kuyruk.rotation.set(-bitkin * 0.25 + tetik * 0.12, p.kuyruk * yan * 0.75, 0);
+      kuyruk.rotation[eksen] += dalga;
+      if (kuyrukUc) {
+        kuyrukUc.rotation.set(tetik * 0.08, p.kuyruk * yan * 0.5, 0);
+        kuyrukUc.rotation[eksen] += gecikme;
+      }
+      if (yuzer && govde && !kanatSag) govde.rotation[eksen] -= dalga * 0.35;
     }
     if (ozel && g.ozel) {
       if (g.ozel.hareket === "don") {
@@ -508,6 +531,27 @@ export class YarenModeli {
     this.kok.rotation.x = -this.burun;
     this.kok.rotation.z = this.yalpa;
     this.renkle(dt, gerilme);
+    this.kurkle();
+  }
+
+  /** Kürk telleri yakından görünür; uzaklaştıkça kısalıp gövdeye karışır. */
+  private kurkle(): void {
+    if (!this.govdeAgi) {
+      this.uzakAgi?.setEnabled(true);
+      return;
+    }
+    const goz = this.sahne.activeCamera?.globalPosition;
+    const olcek = this.kok.scaling.x;
+    const sinir = KURK_MESAFESI + this.gorunum.boy * olcek * 5;
+    const uzaklik = goz ? Vector3.Distance(goz, this.kok.absolutePosition) : 0;
+    // Uzakta sade gövde çizilir. Sınırda gidip gelen yaren iki gövde arasında titremesin diye dönüş payı bırakılır.
+    const sade = this.uzakAgi !== null && uzaklik > SADE_MESAFESI + this.gorunum.boy * olcek * 6 + (this.govdeAgi.isEnabled(false) ? 1.5 : 0);
+    this.govdeAgi.setEnabled(!sade);
+    this.uzakAgi?.setEnabled(sade);
+    if (!this.kurkAgi) return;
+    const oran = kistir((sinir - uzaklik) / (sinir * 0.35), 0, 1);
+    this.yuzey.kurkBoyu = (this.gorunum.kurkBoyu ?? 0) * oran;
+    this.kurkAgi.setEnabled(oran > 0.02);
   }
 
   /** Gövdenin renk çarpanı: darbe parlaması, güç toplama ışığı ve elementin bıraktığı iz. */
@@ -519,20 +563,21 @@ export class YarenModeli {
     if (parlak <= 0 && this.izKalan <= 0 && gerilme <= 0) {
       if (this.renkTemiz) return;
       this.renkTemiz = true;
-      this.renk.set(1, 1, 1, 1);
+      Object.assign(this.yuzey.renk, { r: 1, g: 1, b: 1 });
     } else {
       this.renkTemiz = false;
       const iz = Math.min(1, (this.izKalan / this.izSuresi) * 1.6);
       const nabiz = gerilme * (0.6 + 0.4 * Math.sin(this.zaman * 34));
       const kanal = (i: 0 | 1 | 2): number =>
         (1 + (this.izRengi[i] - 1) * iz) * (1 + nabiz * this.toplamaRengi[i] * 0.9) + parlak * 1.7;
-      this.renk.set(kanal(0), kanal(1), kanal(2), 1);
+      Object.assign(this.yuzey.renk, { r: kanal(0), g: kanal(1), b: kanal(2) });
     }
-    for (const ag of this.boyali) ag.instancedBuffers[VertexBuffer.ColorInstanceKind] = this.renk;
   }
 
   /** Modeli sahneden kaldırır. */
   kaldir(): void {
+    this.kaldirildi = true;
+    this.iskelet?.dispose();
     this.kok.dispose(false, false);
   }
 }
